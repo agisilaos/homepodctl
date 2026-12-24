@@ -1,0 +1,203 @@
+package music
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
+
+const playlistJSONHandler = `
+use framework "Foundation"
+use scripting additions
+
+on playlistColumns(ids, titles, smartFlags, geniusFlags, finalIDs)
+ set n to count ids
+ if ids is not equal to finalIDs or (count titles) is not n or (count smartFlags) is not n or (count geniusFlags) is not n then error "Playlist library changed during read"
+ set playlistRecords to current application's NSMutableArray's array()
+ repeat with i from 1 to n
+  set row to {item i of ids, item i of titles, item i of smartFlags, item i of geniusFlags}
+  set playlistRecord to current application's NSDictionary's dictionaryWithObjects:(contents of row) forKeys:{"persistentID", "name", "smart", "genius"}
+  playlistRecords's addObject:playlistRecord
+ end repeat
+ set jsonData to current application's NSJSONSerialization's dataWithJSONObject:(playlistRecords) |options|:0 |error|:(missing value)
+ if jsonData is missing value then error "Could not serialize playlist metadata"
+ return (current application's NSString's alloc()'s initWithData:jsonData encoding:(current application's NSUTF8StringEncoding)) as text
+end playlistColumns
+`
+
+// When AppleScript launches Music, verify the bulk columns still refer to the same IDs.
+const playlistScript = playlistJSONHandler + `
+tell application "Music"
+ set {ids, titles, smartFlags, geniusFlags} to get {persistent ID, name, smart, genius} of every user playlist
+ set finalIDs to get persistent ID of every user playlist
+end tell
+return playlistColumns(ids, titles, smartFlags, geniusFlags, finalIDs)
+`
+
+var playlistExec = func(ctx context.Context) ([]byte, error) {
+	return runAppleScriptExec(ctx, playlistScript)
+}
+
+func ListUserPlaylists(ctx context.Context, query string, limit int) ([]UserPlaylist, error) {
+	needle := strings.ToLower(strings.TrimSpace(query))
+	out, err := runMusicRead(ctx, playlistExec)
+	if err != nil {
+		return nil, err
+	}
+	var records []struct {
+		PersistentID *string `json:"persistentID"`
+		Name         *string `json:"name"`
+		Smart        *bool   `json:"smart"`
+		Genius       *bool   `json:"genius"`
+	}
+	if err := json.Unmarshal(out, &records); err != nil {
+		return nil, fmt.Errorf("decode playlist metadata: %w", err)
+	}
+	if records == nil {
+		return nil, fmt.Errorf("playlist metadata must be an array")
+	}
+	// Validate the complete response before applying query or limit.
+	for i, p := range records {
+		if p.PersistentID == nil || strings.TrimSpace(*p.PersistentID) == "" || p.Name == nil || p.Smart == nil || p.Genius == nil {
+			return nil, fmt.Errorf("playlist metadata record %d requires persistentID, name, smart, and genius", i+1)
+		}
+	}
+	capacity := len(records)
+	if limit > 0 {
+		capacity = min(limit, capacity)
+	}
+	if needle != "" {
+		capacity = 0
+	}
+	playlists := make([]UserPlaylist, 0, capacity)
+	for _, p := range records {
+		if needle != "" && !strings.Contains(strings.ToLower(*p.Name), needle) {
+			continue
+		}
+		playlists = append(playlists, UserPlaylist{PersistentID: *p.PersistentID, Name: *p.Name, Smart: *p.Smart, Genius: *p.Genius})
+		if limit > 0 && len(playlists) >= limit {
+			break
+		}
+	}
+	return playlists, nil
+}
+
+// SearchUserPlaylists returns fuzzy matches in best-first order.
+func SearchUserPlaylists(ctx context.Context, query string) ([]UserPlaylist, error) {
+	query = strings.TrimSpace(query)
+	if query == "" {
+		return nil, fmt.Errorf("query is required")
+	}
+	all, err := ListUserPlaylists(ctx, "", 0)
+	if err != nil {
+		return nil, err
+	}
+
+	target := strings.ToLower(canonicalizeName(query))
+	type match struct {
+		index, score, length int
+		name                 string
+	}
+	matches := make([]match, 0, len(all))
+	for i, p := range all {
+		canonical := canonicalizeName(p.Name)
+		lower := strings.ToLower(canonical)
+		score := scoreMatch(target, lower)
+		if score == 0 {
+			continue
+		}
+		// The final tie breaker uses the original spacing and joiners.
+		name := lower
+		if canonical != p.Name {
+			name = strings.ToLower(p.Name)
+		}
+		matches = append(matches, match{i, score, utf8.RuneCountInString(canonical), name})
+	}
+	slices.SortFunc(matches, func(a, b match) int {
+		if a.score != b.score {
+			return cmp.Compare(b.score, a.score)
+		}
+		if a.length != b.length {
+			return cmp.Compare(a.length, b.length)
+		}
+		if a.name != b.name {
+			return strings.Compare(a.name, b.name)
+		}
+		return cmp.Compare(a.index, b.index)
+	})
+	out := make([]UserPlaylist, len(matches))
+	for i, m := range matches {
+		out[i] = all[m.index]
+	}
+	return out, nil
+}
+
+// Return the original string if its spacing and presentation need no changes.
+func canonicalizeName(s string) string {
+	s = strings.TrimSpace(s)
+	previousSpace := false
+	for _, r := range s {
+		if ignoredPresentation(r) || r == utf8.RuneError || (unicode.IsSpace(r) && (r != ' ' || previousSpace)) {
+			return normalizeSpacing(s)
+		}
+		previousSpace = r == ' '
+	}
+	return s
+}
+
+func ignoredPresentation(r rune) bool {
+	// Emoji variation selectors, zero-width joiner and word joiner.
+	return r == 0xFE0E || r == 0xFE0F || r == 0x200D || r == 0x2060
+}
+
+func normalizeSpacing(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	pendingSpace := false
+	for _, r := range s {
+		switch {
+		case ignoredPresentation(r):
+			continue
+		case unicode.IsSpace(r):
+			pendingSpace = b.Len() > 0
+		default:
+			if pendingSpace {
+				b.WriteByte(' ')
+				pendingSpace = false
+			}
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// The query length is constant across the result set and cannot affect rank.
+func scoreMatch(query, candidate string) int {
+	if query == "" || candidate == "" {
+		return 0
+	}
+	if candidate == query {
+		return 3000
+	}
+	if i := strings.Index(candidate, query); i == 0 {
+		return 2000
+	} else if i > 0 {
+		return 1200 - min(i, 50)
+	}
+	next, size := utf8.DecodeRuneInString(query)
+	for _, r := range candidate {
+		if r == next {
+			query = query[size:]
+			if query == "" {
+				return 800
+			}
+			next, size = utf8.DecodeRuneInString(query)
+		}
+	}
+	return 0
+}

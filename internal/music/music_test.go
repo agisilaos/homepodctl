@@ -154,10 +154,10 @@ func TestRunAppleScript_FailFastOnPermanentError(t *testing.T) {
 }
 
 func TestListUserPlaylists_QueryAndLimit(t *testing.T) {
-	origExec := runAppleScriptExec
-	t.Cleanup(func() { runAppleScriptExec = origExec })
+	origExec := playlistExec
+	t.Cleanup(func() { playlistExec = origExec })
 
-	runAppleScriptExec = func(context.Context, string) ([]byte, error) {
+	playlistExec = func(context.Context) ([]byte, error) {
 		return []byte(`[{"persistentID":"AA11","name":"Focus","smart":true,"genius":false},{"persistentID":"BB22","name":"Deep Focus","smart":false,"genius":false},{"persistentID":"CC33","name":"Party","smart":false,"genius":true}]`), nil
 	}
 
@@ -174,8 +174,8 @@ func TestListUserPlaylists_QueryAndLimit(t *testing.T) {
 }
 
 func TestSearchUserPlaylists_Ranking(t *testing.T) {
-	origExec := runAppleScriptExec
-	t.Cleanup(func() { runAppleScriptExec = origExec })
+	origExec := playlistExec
+	t.Cleanup(func() { playlistExec = origExec })
 
 	library := []UserPlaylist{
 		{PersistentID: "1", Name: "Chill"},
@@ -207,7 +207,7 @@ func TestSearchUserPlaylists_Ranking(t *testing.T) {
 		{name: "no match", query: "missing", playlists: library},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			runAppleScriptExec = func(context.Context, string) ([]byte, error) {
+			playlistExec = func(context.Context) ([]byte, error) {
 				return json.Marshal(tc.playlists)
 			}
 			got, err := SearchUserPlaylists(context.Background(), tc.query)
@@ -363,8 +363,8 @@ func TestPlayPause_UsesMusicToggle(t *testing.T) {
 }
 
 func TestPlaylistMetadataJSONPreservesNames(t *testing.T) {
-	orig := runAppleScriptExec
-	t.Cleanup(func() { runAppleScriptExec = orig })
+	orig := playlistExec
+	t.Cleanup(func() { playlistExec = orig })
 	for _, name := range []string{"Focus\tMix", "Focus\nMix", "Focus\r\nMix", " \t ", "quote\" slash\\ nul\x00 café 東京 🎵", ""} {
 		t.Run(name, func(t *testing.T) {
 			want := []UserPlaylist{{PersistentID: "A1", Name: name, Smart: true, Genius: false}, {PersistentID: "B2", Name: "Other", Smart: false, Genius: true}}
@@ -372,7 +372,7 @@ func TestPlaylistMetadataJSONPreservesNames(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			runAppleScriptExec = func(context.Context, string) ([]byte, error) { return raw, nil }
+			playlistExec = func(context.Context) ([]byte, error) { return raw, nil }
 			got, err := ListUserPlaylists(context.Background(), "", 0)
 			if err != nil || !reflect.DeepEqual(got, want) {
 				t.Fatalf("got=%+v want=%+v err=%v", got, want, err)
@@ -382,8 +382,8 @@ func TestPlaylistMetadataJSONPreservesNames(t *testing.T) {
 }
 
 func TestPlaylistMetadataRejectsMalformedRecords(t *testing.T) {
-	orig := runAppleScriptExec
-	t.Cleanup(func() { runAppleScriptExec = orig })
+	orig := playlistExec
+	t.Cleanup(func() { playlistExec = orig })
 	valid := `{"persistentID":"A1","name":"Focus","smart":false,"genius":true}`
 	for _, raw := range []string{"", "null", "{}", "[null]", "[] []", "[", `[{"persistentID":"A1","name":"Focus"}]`,
 		`[{"persistentID":"","name":"Focus","smart":false,"genius":false}]`,
@@ -392,7 +392,7 @@ func TestPlaylistMetadataRejectsMalformedRecords(t *testing.T) {
 		`[` + valid + `,{"name":"other"}]`,
 	} {
 		t.Run(raw, func(t *testing.T) {
-			runAppleScriptExec = func(context.Context, string) ([]byte, error) { return []byte(raw), nil }
+			playlistExec = func(context.Context) ([]byte, error) { return []byte(raw), nil }
 			got, err := ListUserPlaylists(context.Background(), "focus", 1)
 			if err == nil || got != nil {
 				t.Fatalf("accepted malformed record: %+v err=%v", got, err)

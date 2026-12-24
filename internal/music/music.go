@@ -2,16 +2,13 @@ package music
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 )
 
 type AirPlayDevice struct {
@@ -190,116 +187,6 @@ end tell
 	return out, nil
 }
 
-const playlistJSONHandler = `
-use framework "Foundation"
-use scripting additions
-
-on playlistJSON(rows)
- set playlistRecords to current application's NSMutableArray's array()
- repeat with row in rows
-  set playlistRecord to current application's NSDictionary's dictionaryWithObjects:(contents of row) forKeys:{"persistentID", "name", "smart", "genius"}
-  playlistRecords's addObject:playlistRecord
- end repeat
- set jsonData to current application's NSJSONSerialization's dataWithJSONObject:(playlistRecords) |options|:0 |error|:(missing value)
- if jsonData is missing value then error "Could not serialize playlist metadata"
- return (current application's NSString's alloc()'s initWithData:jsonData encoding:(current application's NSUTF8StringEncoding)) as text
-end playlistJSON
-`
-
-func ListUserPlaylists(ctx context.Context, query string, limit int) ([]UserPlaylist, error) {
-	needle := strings.ToLower(strings.TrimSpace(query))
-	out, err := runAppleScript(ctx, playlistJSONHandler+`
-set rows to {}
-tell application "Music"
- repeat with p in (every user playlist)
-  set end of rows to {persistent ID of p, name of p, smart of p, genius of p}
- end repeat
-end tell
-return playlistJSON(rows)
-`)
-	if err != nil {
-		return nil, err
-	}
-	var records []struct {
-		PersistentID *string `json:"persistentID"`
-		Name         *string `json:"name"`
-		Smart        *bool   `json:"smart"`
-		Genius       *bool   `json:"genius"`
-	}
-	if err := json.Unmarshal([]byte(out), &records); err != nil {
-		return nil, fmt.Errorf("decode playlist metadata: %w", err)
-	}
-	if records == nil {
-		return nil, fmt.Errorf("playlist metadata must be an array")
-	}
-	// Validate the complete response before applying query or limit.
-	for i, p := range records {
-		if p.PersistentID == nil || strings.TrimSpace(*p.PersistentID) == "" || p.Name == nil || p.Smart == nil || p.Genius == nil {
-			return nil, fmt.Errorf("playlist metadata record %d requires persistentID, name, smart, and genius", i+1)
-		}
-	}
-	playlists := make([]UserPlaylist, 0)
-	for _, p := range records {
-		if needle != "" && !strings.Contains(strings.ToLower(*p.Name), needle) {
-			continue
-		}
-		playlists = append(playlists, UserPlaylist{PersistentID: *p.PersistentID, Name: *p.Name, Smart: *p.Smart, Genius: *p.Genius})
-		if limit > 0 && len(playlists) >= limit {
-			break
-		}
-	}
-	return playlists, nil
-}
-
-// SearchUserPlaylists returns fuzzy matches in best-first order.
-func SearchUserPlaylists(ctx context.Context, query string) ([]UserPlaylist, error) {
-	query = strings.TrimSpace(query)
-	if query == "" {
-		return nil, fmt.Errorf("query is required")
-	}
-	all, err := ListUserPlaylists(ctx, "", 0)
-	if err != nil {
-		return nil, err
-	}
-
-	target := canonicalizeName(query)
-	targetLower := strings.ToLower(target)
-
-	type scored struct {
-		p     UserPlaylist
-		score int
-		len   int
-	}
-
-	var scoredMatches []scored
-	for _, p := range all {
-		c := canonicalizeName(p.Name)
-		cl := strings.ToLower(c)
-
-		score := scoreMatch(targetLower, cl)
-		if score <= 0 {
-			continue
-		}
-		scoredMatches = append(scoredMatches, scored{p: p, score: score, len: len([]rune(c))})
-	}
-
-	sort.SliceStable(scoredMatches, func(i, j int) bool {
-		if scoredMatches[i].score != scoredMatches[j].score {
-			return scoredMatches[i].score > scoredMatches[j].score
-		}
-		if scoredMatches[i].len != scoredMatches[j].len {
-			return scoredMatches[i].len < scoredMatches[j].len
-		}
-		return strings.ToLower(scoredMatches[i].p.Name) < strings.ToLower(scoredMatches[j].p.Name)
-	})
-
-	out := make([]UserPlaylist, 0, len(scoredMatches))
-	for _, s := range scoredMatches {
-		out = append(out, s.p)
-	}
-	return out, nil
-}
-
 func Pause(ctx context.Context) error {
 	_, err := runAppleScriptMutation(ctx, `
 tell application "Music"
@@ -452,22 +339,27 @@ func runAppleScriptMutation(ctx context.Context, script string) (string, error) 
 }
 
 func runAppleScript(ctx context.Context, script string) (string, error) {
+	out, err := runMusicRead(ctx, func(ctx context.Context) ([]byte, error) { return runAppleScriptExec(ctx, script) })
+	return string(out), err
+}
+
+func runMusicRead(ctx context.Context, read func(context.Context) ([]byte, error)) ([]byte, error) {
 	var lastErr error
 	for attempt := 0; attempt < 3; attempt++ {
-		out, err := runAppleScriptExec(ctx, script)
+		out, err := read(ctx)
 		if err == nil {
-			return string(out), nil
+			return out, nil
 		}
 		trimmed := strings.TrimSpace(string(out))
 		lastErr = &ScriptError{Err: err, Output: trimmed}
 		if !shouldRetryAppleScript(err, trimmed) || attempt == 2 {
-			return "", lastErr
+			return nil, lastErr
 		}
 		if err := sleepWithContextFn(ctx, retryBackoff(attempt)); err != nil {
-			return "", err
+			return nil, err
 		}
 	}
-	return "", lastErr
+	return nil, lastErr
 }
 
 func shouldRetryAppleScript(err error, output string) bool {
@@ -566,72 +458,4 @@ func parseFloatLoose(s string) float64 {
 		return 0
 	}
 	return f
-}
-
-func canonicalizeName(s string) string {
-	s = strings.TrimSpace(s)
-	if s == "" {
-		return ""
-	}
-
-	// Remove characters that commonly cause “looks identical” mismatches in terminals:
-	// - Variation selectors (emoji style)
-	// - Zero-width joiners
-	// - Word joiners
-	var b strings.Builder
-	b.Grow(len(s))
-	for _, r := range s {
-		switch r {
-		case 0xFE0E, 0xFE0F, 0x200D, 0x2060:
-			continue
-		default:
-			if unicode.IsSpace(r) {
-				b.WriteRune(' ')
-			} else {
-				b.WriteRune(r)
-			}
-		}
-	}
-	// Collapse whitespace runs.
-	return strings.Join(strings.Fields(b.String()), " ")
-}
-
-func scoreMatch(queryLower, candidateLower string) int {
-	if queryLower == "" || candidateLower == "" {
-		return 0
-	}
-	queryLen := len([]rune(queryLower))
-	if candidateLower == queryLower {
-		return 3000 + queryLen
-	}
-	if strings.HasPrefix(candidateLower, queryLower) {
-		return 2000 + queryLen
-	}
-	if strings.Contains(candidateLower, queryLower) {
-		// Prefer earlier occurrences slightly.
-		idx := strings.Index(candidateLower, queryLower)
-		return 1200 + queryLen - min(idx, 50)
-	}
-	if isSubsequence(queryLower, candidateLower) {
-		return 800 + queryLen
-	}
-	return 0
-}
-
-func isSubsequence(needle, haystack string) bool {
-	n := []rune(needle)
-	h := []rune(haystack)
-	if len(n) == 0 {
-		return true
-	}
-	i := 0
-	for _, r := range h {
-		if r == n[i] {
-			i++
-			if i == len(n) {
-				return true
-			}
-		}
-	}
-	return false
 }
