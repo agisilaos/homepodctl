@@ -10,7 +10,7 @@ vet:
 	go vet ./...
 
 fmt:
-	gofmt -w cmd/homepodctl/*.go internal/music/*.go internal/native/*.go
+	gofmt -w cmd/homepodctl/*.go internal/music/*.go internal/native/*.go internal/playlisthelper/*.go
 
 fmt-check:
 	@files="$$(gofmt -l cmd internal)" || exit 1; \

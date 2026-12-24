@@ -39,10 +39,6 @@ end tell
 return playlistColumns(ids, titles, smartFlags, geniusFlags, finalIDs)
 `
 
-var playlistExec = func(ctx context.Context) ([]byte, error) {
-	return runAppleScriptExec(ctx, playlistScript)
-}
-
 func ListUserPlaylists(ctx context.Context, query string, limit int) ([]UserPlaylist, error) {
 	needle := strings.ToLower(strings.TrimSpace(query))
 	out, err := runMusicRead(ctx, playlistExec)

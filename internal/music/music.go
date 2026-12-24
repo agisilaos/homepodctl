@@ -72,7 +72,11 @@ var (
 )
 
 func (e *ScriptError) Error() string {
-	message := fmt.Sprintf("osascript failed: %v: %s", e.Err, e.Output)
+	backend := "osascript"
+	if _, ok := e.Err.(playlistReadError); ok {
+		backend = "Music playlist read"
+	}
+	message := fmt.Sprintf("%s failed: %v: %s", backend, e.Err, e.Output)
 	if e.Uncertain {
 		message += "; playback outcome is uncertain; inspect playback and routing before retrying"
 	}

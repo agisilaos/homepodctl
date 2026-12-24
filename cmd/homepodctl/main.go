@@ -12,6 +12,7 @@ import (
 
 	"github.com/agisilaos/homepodctl/internal/music"
 	"github.com/agisilaos/homepodctl/internal/native"
+	"github.com/agisilaos/homepodctl/internal/playlisthelper"
 )
 
 var (
@@ -100,6 +101,11 @@ func parseGlobalOptions(args []string) (globalOptions, string, []string, error) 
 }
 
 func main() {
+	if playlisthelper.IsChild() {
+		os.Exit(playlisthelper.Serve())
+	}
+	playlisthelper.Enable()
+
 	jsonErrorOut = wantsJSONErrors(os.Args[1:])
 	defer func() {
 		r := recover()
