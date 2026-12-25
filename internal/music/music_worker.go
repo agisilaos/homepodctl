@@ -130,12 +130,13 @@ func (p *musicProcess) shutdown() {
 }
 
 // Playlist requests retain their numeric IDs. Echo the operation prefix
-// with device replies so the two record formats cannot be interchanged.
+// with replies so different record formats cannot be interchanged.
 type readOperation string
 
 const (
 	readPlaylists readOperation = ""
 	readDevices   readOperation = "D"
+	readPlayer    readOperation = "N"
 )
 
 func (p *musicProcess) exchange(ctx context.Context, op readOperation) ([]byte, error) {
@@ -169,6 +170,9 @@ func (p *musicProcess) exchange(ctx context.Context, op readOperation) ([]byte, 
 }
 
 func (op readOperation) name() string {
+	if op == readPlayer {
+		return "Now Playing"
+	}
 	if op == readDevices {
 		return "device"
 	}
@@ -220,8 +224,11 @@ func (p *musicProcess) request(ctx context.Context, op readOperation, validate f
 			return line, nil
 		}
 		code := strings.TrimSpace(string(line[1:]))
-		// An older Music dictionary may omit fields or use a new device kind.
-		if op == readDevices && (code == "-1700" || code == "-1701" || code == "-1728") {
+		if op == readPlayer && code == "changed" {
+			return []byte("Music playback changed during read"), errors.New("unstable playback")
+		}
+		// An older Music dictionary may omit fields or use an unknown enumeration.
+		if (op == readDevices || op == readPlayer) && (code == "-1700" || code == "-1701" || code == "-1728") {
 			return nil, errUseScript
 		}
 		switch code {

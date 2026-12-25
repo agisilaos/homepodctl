@@ -202,60 +202,6 @@ end tell
 	return err
 }
 
-func getNowPlayingDetails(ctx context.Context) (NowPlaying, error) {
-	out, err := runAppleScript(ctx, `
-tell application "Music"
-	set ps to (player state as text)
-	set pos to (player position as text)
-	set sh to (shuffle enabled as text)
-	set rep to (song repeat as text)
-	set pName to ""
-	set pID to ""
-	set tName to ""
-	set tArtist to ""
-	set tAlbum to ""
-	set tDur to "0"
-	set tPID to ""
-	try
-		set pName to (name of current playlist as text)
-		set pID to (persistent ID of current playlist as text)
-	end try
-	try
-		set tName to (name of current track as text)
-		set tArtist to (artist of current track as text)
-		set tAlbum to (album of current track as text)
-		set tDur to (duration of current track as text)
-		set tPID to (persistent ID of current track as text)
-	end try
-	return ps & tab & pos & tab & sh & tab & rep & tab & pName & tab & pID & tab & tName & tab & tArtist & tab & tAlbum & tab & tDur & tab & tPID
-end tell
-`)
-	if err != nil {
-		return NowPlaying{}, err
-	}
-	parts := strings.Split(strings.TrimSpace(out), "\t")
-	for len(parts) < 11 {
-		parts = append(parts, "")
-	}
-	np := NowPlaying{
-		PlayerState:     strings.TrimSpace(parts[0]),
-		PlayerPositionS: parseFloatLoose(parts[1]),
-		ShuffleEnabled:  parseBool(parts[2]),
-		SongRepeat:      strings.TrimSpace(parts[3]),
-		PlaylistName:    strings.TrimSpace(parts[4]),
-		PlaylistID:      strings.TrimSpace(parts[5]),
-		Track: NowPlayingTrack{
-			Name:         strings.TrimSpace(parts[6]),
-			Artist:       strings.TrimSpace(parts[7]),
-			Album:        strings.TrimSpace(parts[8]),
-			DurationS:    parseFloatLoose(parts[9]),
-			PersistentID: strings.TrimSpace(parts[10]),
-		},
-	}
-
-	return np, nil
-}
-
 func selectedOutputs(devices []AirPlayDevice) []AirPlayDevice {
 	var outputs []AirPlayDevice
 	for _, device := range devices {
@@ -288,6 +234,10 @@ func GetNowPlaying(ctx context.Context) (NowPlaying, error) {
 		return NowPlaying{}, err
 	}
 	devices, err := ListAirPlayDevices(ctx)
+	// Device discovery is best effort, but cancellation applies to the whole read.
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return NowPlaying{}, err
+	}
 	if err == nil {
 		nowPlaying.Outputs = selectedOutputs(devices)
 	}

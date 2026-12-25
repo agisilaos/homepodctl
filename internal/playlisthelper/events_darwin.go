@@ -30,6 +30,10 @@ func Serve() int {
 	for requests.Scan() {
 		id := requests.Text()
 		number, devices := strings.CutPrefix(id, "D")
+		var now bool
+		if !devices {
+			number, now = strings.CutPrefix(id, "N")
+		}
 		_, err := strconv.ParseUint(number, 10, 64)
 		if err != nil {
 			return 1
@@ -45,10 +49,18 @@ func Serve() int {
 		}
 		var rows any
 		var status int32
-		if devices {
+		if now {
+			rows, status = readPlayer(api.media, api.controls)
+		} else if devices {
 			rows, status = readProperties(api, deviceProperties, api.device)
 		} else {
 			rows, status = readProperties(api, playlistProperties, api.playlist)
+		}
+		if now && status == playerChanged {
+			if _, err := fmt.Fprintln(os.Stdout, "!changed"); err != nil {
+				return 1
+			}
+			continue
 		}
 		if status != 0 {
 			if _, err := fmt.Fprintf(os.Stdout, "!%d\n", status); err != nil {
@@ -109,25 +121,30 @@ func fourCC(code string) uint32 { return binary.BigEndian.Uint32([]byte(code)) }
 const playlistProperties = "'----':obj {want:type(prop),form:enum(prop),seld:type(pALL),from:obj {want:type(cUsP),form:enum(indx),seld:abso('all '),from:null()}}"
 const deviceProperties = "'----':obj {want:type(prop),form:enum(prop),seld:type(pALL),from:obj {want:type(cAPD),form:enum(indx),seld:abso('all '),from:null()}}"
 
-func readProperties[T any](a *appleEvents, query string, decode func(*aeDesc) (T, int16)) ([]T, int32) {
+func (a *appleEvents) get(query, kind string, result *aeDesc) int32 {
 	const music = "com.apple.Music"
-	var event, reply, rows aeDesc
+	var event, reply aeDesc
 	if e := a.build(fourCC("core"), fourCC("getd"), fourCC("bund"), music, len(music), -1, 0, &event, 0, query); e != 0 {
-		return nil, int32(e)
+		return int32(e)
 	}
 	defer a.dispose(&event)
 	const waitReplyCanInteract = 0x03 | 0x20
 	if e := a.send(&event, &reply, waitReplyCanInteract, 30*60); e != 0 {
-		return nil, int32(e)
+		return int32(e)
 	}
 	defer a.dispose(&reply)
 	if b, e := a.field(&reply, "errn", "long"); e == 0 && len(b) == 4 {
 		if code := int32(binary.NativeEndian.Uint32(b)); code != 0 {
-			return nil, code
+			return code
 		}
 	}
-	if e := a.param(&reply, fourCC("----"), fourCC("list"), &rows); e != 0 {
-		return nil, int32(e)
+	return int32(a.param(&reply, fourCC("----"), fourCC(kind), result))
+}
+
+func readProperties[T any](a *appleEvents, query string, decode func(*aeDesc) (T, int16)) ([]T, int32) {
+	var rows aeDesc
+	if e := a.get(query, "list", &rows); e != 0 {
+		return nil, e
 	}
 	defer a.dispose(&rows)
 	var n int
@@ -184,9 +201,13 @@ func (a *appleEvents) field(row *aeDesc, key, kind string) ([]byte, int16) {
 		return nil, e
 	}
 	defer a.dispose(&d)
-	b := make([]byte, a.size(&d))
+	return a.bytes(&d)
+}
+
+func (a *appleEvents) bytes(d *aeDesc) ([]byte, int16) {
+	b := make([]byte, a.size(d))
 	if len(b) == 0 {
 		return b, 0
 	}
-	return b, a.data(&d, &b[0], len(b))
+	return b, a.data(d, &b[0], len(b))
 }
