@@ -37,7 +37,7 @@ func readScript(ctx context.Context, script string) ([]byte, error) {
 }
 
 var playlistExec = func(ctx context.Context) ([]byte, error) {
-	out, err := musicReader.read(ctx, readPlaylists, nil)
+	out, err := musicReader.read(ctx, readRequest{operation: readPlaylists}, nil)
 	if errors.Is(err, errUseScript) {
 		return readScript(ctx, playlistScript)
 	}
@@ -134,12 +134,26 @@ func (p *musicProcess) shutdown() {
 type readOperation string
 
 const (
-	readPlaylists readOperation = ""
-	readDevices   readOperation = "D"
-	readPlayer    readOperation = "N"
+	readPlaylists  readOperation = ""
+	readDevices    readOperation = "D"
+	readPlayer     readOperation = "N"
+	lookupPlaylist readOperation = "Q"
 )
 
-func (p *musicProcess) exchange(ctx context.Context, op readOperation) ([]byte, error) {
+type readRequest struct {
+	operation  readOperation
+	playlistID string
+}
+
+func (r readRequest) frame(sequence uint64) string {
+	prefix := string(r.operation)
+	if r.operation == lookupPlaylist {
+		prefix += r.playlistID + ":"
+	}
+	return prefix + strconv.FormatUint(sequence, 10)
+}
+
+func (p *musicProcess) exchange(ctx context.Context, req readRequest) ([]byte, error) {
 	if p.cmd == nil {
 		if err := p.start(); err != nil {
 			return nil, err
@@ -151,7 +165,7 @@ func (p *musicProcess) exchange(ctx context.Context, op readOperation) ([]byte, 
 	stop := context.AfterFunc(ctx, func() { proc.Kill() })
 	defer stop()
 	p.sequence++
-	id := string(op) + strconv.FormatUint(p.sequence, 10)
+	id := req.frame(p.sequence)
 	if _, err := io.WriteString(p.input, id+"\n"); err != nil {
 		return nil, err
 	}
@@ -179,15 +193,15 @@ func (op readOperation) name() string {
 	return "playlist"
 }
 
-func (p *musicProcess) read(ctx context.Context, op readOperation, validate func([]byte) error) ([]byte, error) {
-	out, err := p.request(ctx, op, validate)
+func (p *musicProcess) read(ctx context.Context, req readRequest, validate func([]byte) error) ([]byte, error) {
+	out, err := p.request(ctx, req, validate)
 	if err != nil && !errors.Is(err, errUseScript) {
-		return out, nativeReadError{op.name(), err}
+		return out, nativeReadError{req.operation.name(), err}
 	}
 	return out, err
 }
 
-func (p *musicProcess) request(ctx context.Context, op readOperation, validate func([]byte) error) ([]byte, error) {
+func (p *musicProcess) request(ctx context.Context, req readRequest, validate func([]byte) error) ([]byte, error) {
 	select {
 	case <-ctx.Done():
 		return nil, ctx.Err()
@@ -200,7 +214,7 @@ func (p *musicProcess) request(ctx context.Context, op readOperation, validate f
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		line, err := p.exchange(ctx, op)
+		line, err := p.exchange(ctx, req)
 		// Validate the payload while we still own the child. A malformed record
 		// gets the same bounded recovery as a truncated or mismatched frame.
 		if err == nil && line[0] != '!' && validate != nil {
@@ -224,8 +238,17 @@ func (p *musicProcess) request(ctx context.Context, op readOperation, validate f
 			return line, nil
 		}
 		code := strings.TrimSpace(string(line[1:]))
+		op := req.operation
 		if op == readPlayer && code == "changed" {
 			return []byte("Music playback changed during read"), errors.New("unstable playback")
+		}
+		if op == lookupPlaylist {
+			switch code {
+			case "-1728":
+				return []byte("Can't get user playlist (-1728)"), errors.New("playlist not found")
+			case "-1700", "-1701":
+				return nil, errUseScript
+			}
 		}
 		// An older Music dictionary may omit fields or use an unknown enumeration.
 		if (op == readDevices || op == readPlayer) && (code == "-1700" || code == "-1701" || code == "-1728") {

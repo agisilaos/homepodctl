@@ -245,8 +245,10 @@ when no playlists match. `--json` always emits an array, including `[]` for no
 matches (previously `null`); `--plain` retains empty output for no matches. Scripts
 that explicitly check for JSON `null` should now check for an empty array.
 
-Now Playing, AirPlay discovery, playlist listing and fuzzy search read Music.app
-on every request. They share a private helper until the CLI process exits.
+Now Playing, AirPlay discovery, playlist listing, fuzzy search and playlist
+lookup by persistent ID read Music.app on every request. They share a private
+helper until the CLI process exits. For a 16-digit hexadecimal ID, the helper
+asks Music directly for the matching playlist name.
 The helper doesn’t cache results. Now Playing compares track and playlist
 details before and after reading player controls. If the details differ,
 it retries once and returns an error if they still differ. If Music needs

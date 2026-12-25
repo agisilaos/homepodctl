@@ -11,7 +11,7 @@ import (
 func getNowPlayingDetails(ctx context.Context) (NowPlaying, error) {
 	var current NowPlaying
 	_, err := runMusicRead(ctx, func(ctx context.Context) ([]byte, error) {
-		return musicReader.read(ctx, readPlayer, func(payload []byte) error {
+		return musicReader.read(ctx, readRequest{operation: readPlayer}, func(payload []byte) error {
 			var err error
 			current, err = decodeNowPlaying(payload)
 			if err != nil {

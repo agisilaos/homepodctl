@@ -21,6 +21,49 @@ type playlist struct {
 	Genius       bool   `json:"genius"`
 }
 
+type helperOperation byte
+
+const (
+	listPlaylists helperOperation = 0
+	listDevices   helperOperation = 'D'
+	nowPlaying    helperOperation = 'N'
+	lookupName    helperOperation = 'Q'
+)
+
+type helperRequest struct {
+	operation  helperOperation
+	playlistID string
+}
+
+// Lookup frames are Q<hex playlist ID>:<sequence>. Other reads carry only a
+// sequence with an optional device or Now Playing prefix.
+func parseRequest(id string) (helperRequest, bool) {
+	if id == "" {
+		return helperRequest{}, false
+	}
+	req := helperRequest{operation: listPlaylists}
+	number := id
+	switch op := helperOperation(id[0]); op {
+	case listDevices, nowPlaying:
+		req.operation = op
+		number = id[1:]
+	case lookupName:
+		target, seq, ok := strings.Cut(id[1:], ":")
+		if !ok || len(target) != 16 {
+			return helperRequest{}, false
+		}
+		if _, err := strconv.ParseUint(target, 16, 64); err != nil {
+			return helperRequest{}, false
+		}
+		req = helperRequest{operation: op, playlistID: target}
+		number = seq
+	}
+	if _, err := strconv.ParseUint(number, 10, 64); err != nil {
+		return helperRequest{}, false
+	}
+	return req, true
+}
+
 // Serve handles private requests until the parent closes stdin.
 func Serve() int {
 	runtime.LockOSThread()
@@ -29,13 +72,8 @@ func Serve() int {
 	enc := json.NewEncoder(os.Stdout)
 	for requests.Scan() {
 		id := requests.Text()
-		number, devices := strings.CutPrefix(id, "D")
-		var now bool
-		if !devices {
-			number, now = strings.CutPrefix(id, "N")
-		}
-		_, err := strconv.ParseUint(number, 10, 64)
-		if err != nil {
+		req, ok := parseRequest(id)
+		if !ok {
 			return 1
 		}
 		if _, err := fmt.Fprintf(os.Stdout, "%s ", id); err != nil {
@@ -49,14 +87,17 @@ func Serve() int {
 		}
 		var rows any
 		var status int32
-		if now {
+		switch req.operation {
+		case lookupName:
+			rows, status = api.lookupPlaylist(req.playlistID)
+		case nowPlaying:
 			rows, status = readPlayer(api.media, api.controls)
-		} else if devices {
+		case listDevices:
 			rows, status = readProperties(api, deviceProperties, api.device)
-		} else {
+		case listPlaylists:
 			rows, status = readProperties(api, playlistProperties, api.playlist)
 		}
-		if now && status == playerChanged {
+		if req.operation == nowPlaying && status == playerChanged {
 			if _, err := fmt.Fprintln(os.Stdout, "!changed"); err != nil {
 				return 1
 			}

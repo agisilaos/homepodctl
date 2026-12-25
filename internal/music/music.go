@@ -141,22 +141,6 @@ end tell
 	return err
 }
 
-func FindUserPlaylistNameByPersistentID(ctx context.Context, persistentID string) (string, error) {
-	out, err := runAppleScript(ctx, fmt.Sprintf(`
-tell application "Music"
-	return name of (some user playlist whose persistent ID is %s)
-end tell
-`, quoteAppleScriptString(persistentID)))
-	if err != nil {
-		return "", err
-	}
-	out = strings.TrimSpace(out)
-	if out == "" {
-		return "", fmt.Errorf("playlist not found for id: %q", persistentID)
-	}
-	return out, nil
-}
-
 func Pause(ctx context.Context) error {
 	_, err := runAppleScriptMutation(ctx, `
 tell application "Music"
@@ -259,7 +243,7 @@ func runAppleScriptMutation(ctx context.Context, script string) (string, error) 
 }
 
 func runAppleScript(ctx context.Context, script string) (string, error) {
-	out, err := runMusicRead(ctx, func(ctx context.Context) ([]byte, error) { return runAppleScriptExec(ctx, script) })
+	out, err := runMusicRead(ctx, func(ctx context.Context) ([]byte, error) { return readScript(ctx, script) })
 	return string(out), err
 }
 

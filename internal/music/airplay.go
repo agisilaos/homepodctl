@@ -12,7 +12,7 @@ import (
 func ListAirPlayDevices(ctx context.Context) ([]AirPlayDevice, error) {
 	var devices []AirPlayDevice
 	_, err := runMusicRead(ctx, func(ctx context.Context) ([]byte, error) {
-		return musicReader.read(ctx, readDevices, func(payload []byte) error {
+		return musicReader.read(ctx, readRequest{operation: readDevices}, func(payload []byte) error {
 			var err error
 			devices, err = decodeDevices(payload)
 			return err

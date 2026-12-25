@@ -199,6 +199,18 @@ func BenchmarkLiveAirPlayWorker(b *testing.B) {
 	})
 }
 
+// Check process identity outside the timed loop. A restart can otherwise
+// turn a subsequent lookup into a first request without failing the read.
+func currentMusicHelper(b *testing.B) *exec.Cmd {
+	musicReader.gate <- struct{}{}
+	cmd := musicReader.cmd
+	<-musicReader.gate
+	if cmd == nil {
+		b.Fatal("native Music helper exited")
+	}
+	return cmd
+}
+
 func benchmarkLiveReader(b *testing.B, op string, lookup func(context.Context) error) {
 	if os.Getenv("HOMEPODCTL_LIVE_BENCH") != "1" {
 		b.Skip("requires live Music Automation access")
@@ -208,17 +220,6 @@ func benchmarkLiveReader(b *testing.B, op string, lookup func(context.Context) e
 	b.Cleanup(func() { runAppleScriptExec = old })
 	runAppleScriptExec = func(context.Context, string) ([]byte, error) {
 		return nil, errors.New("AppleScript fallback invalidates native benchmark")
-	}
-	// Check process identity outside the timed loop. A restart can otherwise
-	// turn a subsequent lookup into a first request without failing the read.
-	current := func(b *testing.B) *exec.Cmd {
-		musicReader.gate <- struct{}{}
-		cmd := musicReader.cmd
-		<-musicReader.gate
-		if cmd == nil {
-			b.Fatal("native Music helper exited")
-		}
-		return cmd
 	}
 	read := func(b *testing.B) {
 		if err := lookup(b.Context()); err != nil {
@@ -230,18 +231,18 @@ func benchmarkLiveReader(b *testing.B, op string, lookup func(context.Context) e
 		for b.Loop() {
 			read(b)
 			b.StopTimer()
-			current(b)
+			currentMusicHelper(b)
 			musicReader.shutdown()
 			b.StartTimer()
 		}
 	})
 	b.Run(op+"/Subsequent", func(b *testing.B) {
 		read(b)
-		first := current(b)
+		first := currentMusicHelper(b)
 		for b.Loop() {
 			read(b)
 		}
-		if current(b) != first {
+		if currentMusicHelper(b) != first {
 			b.Fatal("native Music helper restarted during benchmark")
 		}
 	})
