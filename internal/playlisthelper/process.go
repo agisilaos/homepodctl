@@ -1,4 +1,4 @@
-// Package playlisthelper implements the CLI's private playlist reader process.
+// Package playlisthelper implements the CLI's private playlist and AirPlay reader process.
 package playlisthelper
 
 import (

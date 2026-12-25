@@ -73,8 +73,8 @@ var (
 
 func (e *ScriptError) Error() string {
 	backend := "osascript"
-	if _, ok := e.Err.(playlistReadError); ok {
-		backend = "Music playlist read"
+	if read, ok := e.Err.(nativeReadError); ok {
+		backend = "Music " + read.operation + " read"
 	}
 	message := fmt.Sprintf("%s failed: %v: %s", backend, e.Err, e.Output)
 	if e.Uncertain {
@@ -86,40 +86,6 @@ func (e *ScriptError) Error() string {
 func (e *ScriptError) Unwrap() error { return e.Err }
 
 func (e *ScriptError) OutcomeUncertain() bool { return e.Uncertain }
-
-func ListAirPlayDevices(ctx context.Context) ([]AirPlayDevice, error) {
-	out, err := runAppleScript(ctx, `
-tell application "Music"
-	set out to ""
-	repeat with d in (every AirPlay device)
-		set out to out & (name of d) & tab & (kind of d as text) & tab & (available of d as text) & tab & (selected of d as text) & tab & (active of d as text) & tab & (sound volume of d as text) & tab & (network address of d as text) & tab & (persistent ID of d as text) & linefeed
-	end repeat
-	return out
-end tell
-`)
-	if err != nil {
-		return nil, err
-	}
-	var devices []AirPlayDevice
-	for _, line := range splitNonEmptyLines(out) {
-		parts := strings.Split(line, "\t")
-		for len(parts) < 8 {
-			parts = append(parts, "")
-		}
-		vol, _ := strconv.Atoi(strings.TrimSpace(parts[5]))
-		devices = append(devices, AirPlayDevice{
-			Name:           strings.TrimSpace(parts[0]),
-			Kind:           strings.TrimSpace(parts[1]),
-			Available:      parseBool(parts[2]),
-			Selected:       parseBool(parts[3]),
-			Active:         parseBool(parts[4]),
-			Volume:         vol,
-			NetworkAddress: strings.TrimSpace(parts[6]),
-			PersistentID:   strings.TrimSpace(parts[7]),
-		})
-	}
-	return devices, nil
-}
 
 func SetCurrentAirPlayDevices(ctx context.Context, deviceNames []string) error {
 	if len(deviceNames) == 0 {
@@ -435,19 +401,6 @@ func parseBool(s string) bool {
 	default:
 		return false
 	}
-}
-
-func splitNonEmptyLines(s string) []string {
-	raw := strings.Split(s, "\n")
-	out := make([]string, 0, len(raw))
-	for _, line := range raw {
-		line = strings.TrimRight(line, "\r")
-		if strings.TrimSpace(line) == "" {
-			continue
-		}
-		out = append(out, line)
-	}
-	return out
 }
 
 func parseFloatLoose(s string) float64 {

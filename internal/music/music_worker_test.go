@@ -20,7 +20,7 @@ import (
 func TestMain(m *testing.M) {
 	if playlisthelper.IsChild() {
 		if playlisthelper.Serve() != 0 {
-			panic("playlist helper failed")
+			panic("Music helper failed")
 		}
 		return
 	}
@@ -33,13 +33,13 @@ func TestMain(m *testing.M) {
 func fakeLibrary(t *testing.T, script string) string {
 	t.Helper()
 	dir := t.TempDir()
-	old := playlistReader
-	playlistReader = newPlaylistReader(func() (*exec.Cmd, error) {
+	old := musicReader
+	musicReader = newMusicReader(func() (*exec.Cmd, error) {
 		cmd := exec.Command("/bin/sh", "-c", "echo started >> starts\n"+script)
 		cmd.Dir = dir
 		return cmd, nil
 	})
-	t.Cleanup(func() { playlistReader.shutdown(); playlistReader = old })
+	t.Cleanup(func() { musicReader.shutdown(); musicReader = old })
 	return dir
 }
 
@@ -182,10 +182,28 @@ func TestPlaylistWorkerLargeReply(t *testing.T) {
 
 // Opt in explicitly because this benchmark contacts the current Music library.
 func BenchmarkLivePlaylistWorker(b *testing.B) {
+	benchmarkLiveReader(b, "List", func(ctx context.Context) error {
+		_, err := ListUserPlaylists(ctx, "", 0)
+		return err
+	})
+	benchmarkLiveReader(b, "Search", func(ctx context.Context) error {
+		_, err := SearchUserPlaylists(ctx, "a")
+		return err
+	})
+}
+
+func BenchmarkLiveAirPlayWorker(b *testing.B) {
+	benchmarkLiveReader(b, "Devices", func(ctx context.Context) error {
+		_, err := ListAirPlayDevices(ctx)
+		return err
+	})
+}
+
+func benchmarkLiveReader(b *testing.B, op string, lookup func(context.Context) error) {
 	if os.Getenv("HOMEPODCTL_LIVE_BENCH") != "1" {
 		b.Skip("requires live Music Automation access")
 	}
-	b.Cleanup(playlistReader.shutdown)
+	b.Cleanup(musicReader.shutdown)
 	old := runAppleScriptExec
 	b.Cleanup(func() { runAppleScriptExec = old })
 	runAppleScriptExec = func(context.Context, string) ([]byte, error) {
@@ -194,47 +212,39 @@ func BenchmarkLivePlaylistWorker(b *testing.B) {
 	// Check process identity outside the timed loop. A restart can otherwise
 	// turn a subsequent lookup into a first request without failing the read.
 	current := func(b *testing.B) *exec.Cmd {
-		playlistReader.gate <- struct{}{}
-		cmd := playlistReader.cmd
-		<-playlistReader.gate
+		musicReader.gate <- struct{}{}
+		cmd := musicReader.cmd
+		<-musicReader.gate
 		if cmd == nil {
-			b.Fatal("native playlist helper exited")
+			b.Fatal("native Music helper exited")
 		}
 		return cmd
 	}
-	for _, op := range []string{"List", "Search"} {
-		read := func(b *testing.B) {
-			var err error
-			if op == "List" {
-				_, err = ListUserPlaylists(b.Context(), "", 0)
-			} else {
-				_, err = SearchUserPlaylists(b.Context(), "a")
-			}
-			if err != nil {
-				b.Fatal(err)
-			}
+	read := func(b *testing.B) {
+		if err := lookup(b.Context()); err != nil {
+			b.Fatal(err)
 		}
-		b.Run(op+"/First", func(b *testing.B) {
-			playlistReader.shutdown()
-			for b.Loop() {
-				read(b)
-				b.StopTimer()
-				current(b)
-				playlistReader.shutdown()
-				b.StartTimer()
-			}
-		})
-		b.Run(op+"/Subsequent", func(b *testing.B) {
-			read(b)
-			first := current(b)
-			for b.Loop() {
-				read(b)
-			}
-			if current(b) != first {
-				b.Fatal("native playlist helper restarted during benchmark")
-			}
-		})
 	}
+	b.Run(op+"/First", func(b *testing.B) {
+		musicReader.shutdown()
+		for b.Loop() {
+			read(b)
+			b.StopTimer()
+			current(b)
+			musicReader.shutdown()
+			b.StartTimer()
+		}
+	})
+	b.Run(op+"/Subsequent", func(b *testing.B) {
+		read(b)
+		first := current(b)
+		for b.Loop() {
+			read(b)
+		}
+		if current(b) != first {
+			b.Fatal("native Music helper restarted during benchmark")
+		}
+	})
 }
 
 func TestPlaylistWorkerMusicNotRunning(t *testing.T) {
@@ -253,7 +263,7 @@ func TestPlaylistWorkerExitsOnEOF(t *testing.T) {
 		t.Skip("requires CoreServices")
 	}
 	t.Setenv("PATH", "/usr/bin:/bin")
-	cmd, err := playlistReader.command()
+	cmd, err := musicReader.command()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -384,9 +394,11 @@ func TestLiveBenchmarkRejectsFallback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.CommandContext(t.Context(), bin, "-test.run=^$", "-test.bench=^BenchmarkLivePlaylistWorker$/List/First", "-test.benchtime=1x")
-	out, err := cmd.CombinedOutput()
-	if err == nil || !strings.Contains(string(out), "AppleScript fallback") {
-		t.Fatalf("expected benchmark to reject fallback: %v %s", err, out)
+	for _, bench := range []string{"^BenchmarkLivePlaylistWorker$/List/First", "^BenchmarkLiveAirPlayWorker$/Devices/First"} {
+		cmd := exec.CommandContext(t.Context(), bin, "-test.run=^$", "-test.bench="+bench, "-test.benchtime=1x")
+		out, err := cmd.CombinedOutput()
+		if err == nil || !strings.Contains(string(out), "AppleScript fallback") {
+			t.Fatalf("expected benchmark to reject fallback: %v %s", err, out)
+		}
 	}
 }

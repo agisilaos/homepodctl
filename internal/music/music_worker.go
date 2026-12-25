@@ -17,40 +17,44 @@ import (
 	"github.com/agisilaos/homepodctl/internal/playlisthelper"
 )
 
-type playlistReadError struct{ cause error }
-
-func (e playlistReadError) Error() string { return e.cause.Error() }
-func (e playlistReadError) Unwrap() error { return e.cause }
-
-var errUsePlaylistScript = errors.New("use AppleScript playlist reader")
-
-var playlistExec = func(ctx context.Context) ([]byte, error) {
-	out, err := playlistReader.read(ctx)
-	if errors.Is(err, errUsePlaylistScript) {
-		out, err = runAppleScriptExec(ctx, playlistScript)
-		if err != nil && ctx.Err() != nil {
-			// CommandContext can report only the signal that killed osascript.
-			err = errors.Join(ctx.Err(), err)
-		}
-		return out, err
-	}
-	if err != nil {
-		return out, playlistReadError{err}
-	}
-	return out, nil
+type nativeReadError struct {
+	operation string
+	cause     error
 }
 
-var playlistReader = newPlaylistReader(func() (*exec.Cmd, error) {
+func (e nativeReadError) Error() string { return e.cause.Error() }
+func (e nativeReadError) Unwrap() error { return e.cause }
+
+var errUseScript = errors.New("use AppleScript reader")
+
+func readScript(ctx context.Context, script string) ([]byte, error) {
+	out, err := runAppleScriptExec(ctx, script)
+	if err != nil && ctx.Err() != nil {
+		// CommandContext can report only the signal that killed osascript.
+		err = errors.Join(ctx.Err(), err)
+	}
+	return out, err
+}
+
+var playlistExec = func(ctx context.Context) ([]byte, error) {
+	out, err := musicReader.read(ctx, readPlaylists, nil)
+	if errors.Is(err, errUseScript) {
+		return readScript(ctx, playlistScript)
+	}
+	return out, err
+}
+
+var musicReader = newMusicReader(func() (*exec.Cmd, error) {
 	// Respect a custom osascript runner when one is configured on PATH.
 	if path, _ := exec.LookPath("osascript"); !playlisthelper.Enabled() || (path != "" && path != "/usr/bin/osascript") {
-		return nil, errUsePlaylistScript
+		return nil, errUseScript
 	}
 	return playlisthelper.Command()
 })
 
 // The process owns the Apple Event connection, never a library snapshot.
 // Exclusive access keeps each request paired with its own response.
-type playlistProcess struct {
+type musicProcess struct {
 	command  func() (*exec.Cmd, error)
 	gate     chan struct{}
 	cmd      *exec.Cmd
@@ -61,11 +65,11 @@ type playlistProcess struct {
 	sequence uint64
 }
 
-func newPlaylistReader(command func() (*exec.Cmd, error)) *playlistProcess {
-	return &playlistProcess{command: command, gate: make(chan struct{}, 1)}
+func newMusicReader(command func() (*exec.Cmd, error)) *musicProcess {
+	return &musicProcess{command: command, gate: make(chan struct{}, 1)}
 }
 
-func (p *playlistProcess) start() error {
+func (p *musicProcess) start() error {
 	cmd, err := p.command()
 	if err != nil {
 		return err
@@ -104,12 +108,12 @@ func (p *playlistProcess) start() error {
 }
 
 // clear and stop require exclusive access (or an idle test fixture).
-func (p *playlistProcess) clear() {
+func (p *musicProcess) clear() {
 	p.pipe.Close()
 	p.cmd, p.input, p.output, p.pipe, p.done = nil, nil, nil, nil, nil
 }
 
-func (p *playlistProcess) stop() {
+func (p *musicProcess) stop() {
 	if p.cmd == nil {
 		return
 	}
@@ -119,13 +123,22 @@ func (p *playlistProcess) stop() {
 	p.clear()
 }
 
-func (p *playlistProcess) shutdown() {
+func (p *musicProcess) shutdown() {
 	p.gate <- struct{}{}
 	p.stop()
 	<-p.gate
 }
 
-func (p *playlistProcess) exchange(ctx context.Context) ([]byte, error) {
+// Playlist requests retain their numeric IDs. Echo the operation prefix
+// with device replies so the two record formats cannot be interchanged.
+type readOperation string
+
+const (
+	readPlaylists readOperation = ""
+	readDevices   readOperation = "D"
+)
+
+func (p *musicProcess) exchange(ctx context.Context, op readOperation) ([]byte, error) {
 	if p.cmd == nil {
 		if err := p.start(); err != nil {
 			return nil, err
@@ -137,7 +150,7 @@ func (p *playlistProcess) exchange(ctx context.Context) ([]byte, error) {
 	stop := context.AfterFunc(ctx, func() { proc.Kill() })
 	defer stop()
 	p.sequence++
-	id := strconv.FormatUint(p.sequence, 10)
+	id := string(op) + strconv.FormatUint(p.sequence, 10)
 	if _, err := io.WriteString(p.input, id+"\n"); err != nil {
 		return nil, err
 	}
@@ -147,15 +160,30 @@ func (p *playlistProcess) exchange(ctx context.Context) ([]byte, error) {
 	}
 	replyID, line, ok := bytes.Cut(line, []byte(" "))
 	if !ok || string(replyID) != id || len(line) == 0 {
-		return nil, errors.New("mismatched playlist helper reply")
+		return nil, errors.New("mismatched Music helper reply")
 	}
 	if line[0] == '!' || (line[0] == '[' && json.Valid(line)) {
 		return line, nil
 	}
-	return nil, errors.New("invalid playlist helper reply")
+	return nil, errors.New("invalid Music helper reply")
 }
 
-func (p *playlistProcess) read(ctx context.Context) ([]byte, error) {
+func (op readOperation) name() string {
+	if op == readDevices {
+		return "device"
+	}
+	return "playlist"
+}
+
+func (p *musicProcess) read(ctx context.Context, op readOperation, validate func([]byte) error) ([]byte, error) {
+	out, err := p.request(ctx, op, validate)
+	if err != nil && !errors.Is(err, errUseScript) {
+		return out, nativeReadError{op.name(), err}
+	}
+	return out, err
+}
+
+func (p *musicProcess) request(ctx context.Context, op readOperation, validate func([]byte) error) ([]byte, error) {
 	select {
 	case <-ctx.Done():
 		return nil, ctx.Err()
@@ -168,34 +196,43 @@ func (p *playlistProcess) read(ctx context.Context) ([]byte, error) {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		line, err := p.exchange(ctx)
+		line, err := p.exchange(ctx, op)
+		// Validate the payload while we still own the child. A malformed record
+		// gets the same bounded recovery as a truncated or mismatched frame.
+		if err == nil && line[0] != '!' && validate != nil {
+			err = validate(line)
+		}
 		if ctx.Err() != nil {
 			p.stop()
 			return nil, ctx.Err()
 		}
 		if err != nil {
 			p.stop()
-			if errors.Is(err, errUsePlaylistScript) {
+			if errors.Is(err, errUseScript) {
 				return nil, err
 			}
 			if attempt == 0 {
 				continue
 			}
-			return nil, fmt.Errorf("playlist helper unavailable: %w", err)
+			return nil, fmt.Errorf("Music helper unavailable: %w", err)
 		}
 		if line[0] != '!' {
 			return line, nil
 		}
 		code := strings.TrimSpace(string(line[1:]))
+		// An older Music dictionary may omit fields or use a new device kind.
+		if op == readDevices && (code == "-1700" || code == "-1701" || code == "-1728") {
+			return nil, errUseScript
+		}
 		switch code {
 		case "-1743", "-1744":
 			return []byte("Music automation is not permitted (" + code + ")"), errors.New("Apple Event denied")
 		case "-1712":
 			return []byte("AppleEvent timed out (-1712)"), errors.New("Music timeout")
 		case "-600", "-609", "unsupported":
-			return nil, errUsePlaylistScript
+			return nil, errUseScript
 		default:
-			return []byte("Music playlist read failed (" + code + ")"), errors.New("Apple Event failed")
+			return []byte("Music " + op.name() + " read failed (" + code + ")"), errors.New("Apple Event failed")
 		}
 	}
 }

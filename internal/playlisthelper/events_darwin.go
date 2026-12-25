@@ -8,6 +8,7 @@ import (
 	"os"
 	"runtime"
 	"strconv"
+	"strings"
 
 	"github.com/ebitengine/purego"
 )
@@ -27,11 +28,13 @@ func Serve() int {
 	requests := bufio.NewScanner(os.Stdin)
 	enc := json.NewEncoder(os.Stdout)
 	for requests.Scan() {
-		id, err := strconv.ParseUint(requests.Text(), 10, 64)
+		id := requests.Text()
+		number, devices := strings.CutPrefix(id, "D")
+		_, err := strconv.ParseUint(number, 10, 64)
 		if err != nil {
 			return 1
 		}
-		if _, err := fmt.Fprintf(os.Stdout, "%d ", id); err != nil {
+		if _, err := fmt.Fprintf(os.Stdout, "%s ", id); err != nil {
 			return 1
 		}
 		if loadErr != nil {
@@ -40,7 +43,13 @@ func Serve() int {
 			}
 			continue
 		}
-		rows, status := api.playlists()
+		var rows any
+		var status int32
+		if devices {
+			rows, status = readProperties(api, deviceProperties, api.device)
+		} else {
+			rows, status = readProperties(api, playlistProperties, api.playlist)
+		}
 		if status != 0 {
 			if _, err := fmt.Fprintf(os.Stdout, "!%d\n", status); err != nil {
 				return 1
@@ -98,11 +107,12 @@ func fourCC(code string) uint32 { return binary.BigEndian.Uint32([]byte(code)) }
 // Music.sdef: properties of every user playlist. A single event keeps each
 // name and its flags together with the ID even during library changes.
 const playlistProperties = "'----':obj {want:type(prop),form:enum(prop),seld:type(pALL),from:obj {want:type(cUsP),form:enum(indx),seld:abso('all '),from:null()}}"
+const deviceProperties = "'----':obj {want:type(prop),form:enum(prop),seld:type(pALL),from:obj {want:type(cAPD),form:enum(indx),seld:abso('all '),from:null()}}"
 
-func (a *appleEvents) playlists() ([]playlist, int32) {
+func readProperties[T any](a *appleEvents, query string, decode func(*aeDesc) (T, int16)) ([]T, int32) {
 	const music = "com.apple.Music"
 	var event, reply, rows aeDesc
-	if e := a.build(fourCC("core"), fourCC("getd"), fourCC("bund"), music, len(music), -1, 0, &event, 0, playlistProperties); e != 0 {
+	if e := a.build(fourCC("core"), fourCC("getd"), fourCC("bund"), music, len(music), -1, 0, &event, 0, query); e != 0 {
 		return nil, int32(e)
 	}
 	defer a.dispose(&event)
@@ -124,9 +134,9 @@ func (a *appleEvents) playlists() ([]playlist, int32) {
 	if e := a.count(&rows, &n); e != 0 {
 		return nil, int32(e)
 	}
-	result := make([]playlist, n)
+	result := make([]T, n)
 	for i := range result {
-		row, e := a.playlist(&rows, i+1)
+		row, e := readRow(a, &rows, i+1, decode)
 		if e != 0 {
 			return nil, int32(e)
 		}
@@ -135,25 +145,30 @@ func (a *appleEvents) playlists() ([]playlist, int32) {
 	return result, 0
 }
 
-func (a *appleEvents) playlist(rows *aeDesc, index int) (playlist, int16) {
+func readRow[T any](a *appleEvents, rows *aeDesc, index int, decode func(*aeDesc) (T, int16)) (T, int16) {
 	var row aeDesc
 	if e := a.nth(rows, index, fourCC("****"), nil, &row); e != 0 {
-		return playlist{}, e
+		var zero T
+		return zero, e
 	}
 	defer a.dispose(&row)
-	id, e := a.field(&row, "pPIS", "utf8")
+	return decode(&row)
+}
+
+func (a *appleEvents) playlist(row *aeDesc) (playlist, int16) {
+	id, e := a.field(row, "pPIS", "utf8")
 	if e != 0 {
 		return playlist{}, e
 	}
-	name, e := a.field(&row, "pnam", "utf8")
+	name, e := a.field(row, "pnam", "utf8")
 	if e != 0 {
 		return playlist{}, e
 	}
-	smart, e := a.field(&row, "pSmt", "bool")
+	smart, e := a.field(row, "pSmt", "bool")
 	if e != 0 {
 		return playlist{}, e
 	}
-	genius, e := a.field(&row, "pGns", "bool")
+	genius, e := a.field(row, "pGns", "bool")
 	if e != 0 {
 		return playlist{}, e
 	}

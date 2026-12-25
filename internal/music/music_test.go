@@ -227,15 +227,12 @@ func TestSearchUserPlaylists_Ranking(t *testing.T) {
 }
 
 func TestListAirPlayDevices_ParsesFields(t *testing.T) {
+	fakeLibrary(t, `while read -r request; do echo "$request" "!unsupported"; done`)
 	origExec := runAppleScriptExec
 	t.Cleanup(func() { runAppleScriptExec = origExec })
 
 	runAppleScriptExec = func(context.Context, string) ([]byte, error) {
-		return []byte(strings.Join([]string{
-			"Bedroom\tHomePod\ttrue\ttrue\ttrue\t35\t192.168.1.12\tPID1",
-			"Kitchen\tApple TV\tfalse\tfalse\tfalse\tnot-a-number\t\t",
-			"",
-		}, "\n")), nil
+		return []byte(`[{"name":"Bedroom","kind":"HomePod","available":true,"selected":true,"active":true,"volume":35,"networkAddress":"192.168.1.12","persistentID":"PID1"},{"name":"Kitchen","kind":"Apple TV","available":false,"selected":false,"active":false,"volume":0,"networkAddress":"","persistentID":""}]`), nil
 	}
 
 	got, err := ListAirPlayDevices(context.Background())
@@ -254,6 +251,7 @@ func TestListAirPlayDevices_ParsesFields(t *testing.T) {
 }
 
 func TestGetNowPlaying_SelectedOutputsAndDeviceFailure(t *testing.T) {
+	fakeLibrary(t, `while read -r request; do echo "$request" "!unsupported"; done`)
 	origExec := runAppleScriptExec
 	t.Cleanup(func() { runAppleScriptExec = origExec })
 
@@ -264,10 +262,7 @@ func TestGetNowPlaying_SelectedOutputsAndDeviceFailure(t *testing.T) {
 			return []byte("playing\t12.5\ttrue\tall\tFocus\tPL123\tTrack\tArtist\tAlbum\t240.0\tT123"), nil
 		}
 		if strings.Contains(script, "every AirPlay device") {
-			return []byte(strings.Join([]string{
-				"Bedroom\tHomePod\ttrue\ttrue\ttrue\t35\t\tB1",
-				"Kitchen\tHomePod\ttrue\tfalse\tfalse\t30\t\tK1",
-			}, "\n")), nil
+			return []byte(`[{"name":"Bedroom","kind":"HomePod","available":true,"selected":true,"active":true,"volume":35,"networkAddress":"","persistentID":"B1"},{"name":"Kitchen","kind":"HomePod","available":true,"selected":false,"active":false,"volume":30,"networkAddress":"","persistentID":"K1"}]`), nil
 		}
 		t.Fatalf("unexpected script call: %s", script)
 		return nil, nil
@@ -307,6 +302,7 @@ func TestGetNowPlaying_SelectedOutputsAndDeviceFailure(t *testing.T) {
 }
 
 func TestGetPlaybackSnapshot_RequiresCompleteDeviceState(t *testing.T) {
+	fakeLibrary(t, `while read -r request; do echo "$request" "!unsupported"; done`)
 	origExec := runAppleScriptExec
 	t.Cleanup(func() { runAppleScriptExec = origExec })
 
@@ -315,10 +311,7 @@ func TestGetPlaybackSnapshot_RequiresCompleteDeviceState(t *testing.T) {
 		case strings.Contains(script, "set ps to (player state as text)"):
 			return []byte("playing\t12.5\ttrue\tall\tFocus\tPL123\tTrack\tArtist\tAlbum\t240.0\tT123"), nil
 		case strings.Contains(script, "every AirPlay device"):
-			return []byte(strings.Join([]string{
-				"Bedroom\tHomePod\ttrue\ttrue\ttrue\t35\t\tB1",
-				"Kitchen\tHomePod\ttrue\tfalse\tfalse\t30\t\tK1",
-			}, "\n")), nil
+			return []byte(`[{"name":"Bedroom","kind":"HomePod","available":true,"selected":true,"active":true,"volume":35,"networkAddress":"","persistentID":"B1"},{"name":"Kitchen","kind":"HomePod","available":true,"selected":false,"active":false,"volume":30,"networkAddress":"","persistentID":"K1"}]`), nil
 		default:
 			t.Fatalf("unexpected script call: %s", script)
 			return nil, nil

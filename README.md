@@ -245,10 +245,11 @@ when no playlists match. `--json` always emits an array, including `[]` for no
 matches (previously `null`); `--plain` retains empty output for no matches. Scripts
 that explicitly check for JSON `null` should now check for an empty array.
 
-Playlist listing and fuzzy search read Music.app on every request. The CLI starts
-a private helper on the first lookup and reuses it until that CLI process exits.
-It keeps no playlist cache. If Music needs to launch, the CLI can use AppleScript
-for that read. If macOS denies access, check System Settings → Privacy & Security
+AirPlay discovery, playlist listing and fuzzy search read Music.app on every
+request. They share a private helper until the CLI process exits. The helper
+doesn’t cache device or playlist data. If Music needs to launch or a device
+property is unavailable in the bulk response, the CLI can use AppleScript for
+that read. If macOS denies access, check System Settings → Privacy & Security
 → Automation for the terminal or app running homepodctl.
 
 If a playlist name is ambiguous or tricky to match (emoji/whitespace), use IDs:
