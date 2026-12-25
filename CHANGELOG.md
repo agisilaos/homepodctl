@@ -8,6 +8,7 @@ The format is based on *Keep a Changelog*, and this project adheres to *Semantic
 
 ### Changed
 
+- AirPlay discovery now shares the playlist helper and reads Music.app on every request. Device names containing tabs or line breaks retain their routing details, and network addresses stay out of default device listings. [AirPlay discovery](https://github.com/agisilaos/homepodctl/commit/d34d69ed7afd97b837c19870f840973bcc9c45c1)
 - Playlist listing and fuzzy search read Music.app on every request and reuse a native helper within the same CLI session. [Playlist search](https://github.com/agisilaos/homepodctl/commit/d740c2111c0d96eb3fbe81b7438a149f4ad8e334) · [Native helper](https://github.com/agisilaos/homepodctl/commit/d04ae3c94dbe01c6016e33dc133a6bdff906fb34)
 - Verbose playlist errors identify the native reader or AppleScript fallback. If a fallback read is canceled or times out, the error preserves that reason. [Error handling](https://github.com/agisilaos/homepodctl/commit/d04ae3c94dbe01c6016e33dc133a6bdff906fb34)
 
