@@ -8,6 +8,7 @@ The format is based on *Keep a Changelog*, and this project adheres to *Semantic
 
 ### Changed
 
+- Playback, aliases and automations now look up playlists by persistent ID faster. Each request checks Music.app for the current name. [Playlist lookup](https://github.com/agisilaos/homepodctl/commit/d51cfccde9051a5522619e50c133d437df5957e9)
 - Now Playing reads fresh details faster during repeated checks. Track and playlist names retain embedded tabs, and the reader retries once if metadata changes during a read. [Now Playing](https://github.com/agisilaos/homepodctl/commit/899b1c1402ab49027868fff1168265ba70727ab5)
 - AirPlay discovery now shares the playlist helper and reads Music.app on every request. Device names containing tabs or line breaks retain their routing details, and network addresses stay out of default device listings. [AirPlay discovery](https://github.com/agisilaos/homepodctl/commit/d34d69ed7afd97b837c19870f840973bcc9c45c1)
 - Playlist listing and fuzzy search read Music.app on every request and reuse a native helper within the same CLI session. [Playlist search](https://github.com/agisilaos/homepodctl/commit/d740c2111c0d96eb3fbe81b7438a149f4ad8e334) · [Native helper](https://github.com/agisilaos/homepodctl/commit/d04ae3c94dbe01c6016e33dc133a6bdff906fb34)
