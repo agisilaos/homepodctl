@@ -347,6 +347,32 @@ func TestSetupDiscoversTrimmedPlaylistIDWithoutRewriting(t *testing.T) {
 	}
 }
 
+func TestSetupReportsSavedAndKeptIDsWhenLibraryFails(t *testing.T) {
+	setupWorkflowEnvironment(t)
+	if err := native.SaveConfig(&native.Config{Defaults: native.DefaultsConfig{Rooms: []string{"Kitchen"}, PlaylistID: "OLD"}}); err != nil {
+		t.Fatal(err)
+	}
+	listUserPlaylists = func(context.Context, string, int) ([]music.UserPlaylist, error) {
+		return nil, errors.New("access denied")
+	}
+	out, recovered := captureStdoutAndRecover(t, func() {
+		cmdSetup(context.Background(), []string{"--playlist-id", "NEW", "--no-input"})
+	})
+	if recovered != nil {
+		t.Fatal(recovered)
+	}
+	requireSetupSummary(t, out, `Saved playlist ID "NEW"`, "Could not verify")
+
+	out, recovered = captureStdoutAndRecover(t, func() {
+		cmdSetup(context.Background(), []string{"--json"})
+	})
+	var report setupResult
+	if recovered != nil || json.Unmarshal([]byte(out), &report) != nil || report.Defaults.PlaylistID != "NEW" ||
+		report.ConfigUpdated || !strings.Contains(strings.Join(report.Warnings, " "), `Kept playlist ID "NEW"`) {
+		t.Fatalf("unexpected result on retry: %s %v", out, recovered)
+	}
+}
+
 func TestSetupPlaylistDiscovery(t *testing.T) {
 	for _, tc := range []struct {
 		name, id, state, title string

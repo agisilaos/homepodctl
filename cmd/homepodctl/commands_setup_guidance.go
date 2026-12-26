@@ -134,12 +134,12 @@ func (room setupRoom) warning() string {
 
 func (r setupResult) playlistWarning(previous string) string {
 	id := r.Defaults.PlaylistID
+	verb := "Saved"
+	if id == previous {
+		verb = "Kept"
+	}
 	switch r.Discovery.Playlist.State {
 	case "unnamed":
-		verb := "Saved"
-		if id == previous {
-			verb = "Kept"
-		}
 		return fmt.Sprintf("%s playlist ID %q, but the playlist has a blank name. Rename it in Music or choose a named playlist with homepodctl setup --choose or homepodctl setup --no-input --strict --playlist-id <id>.", verb, id)
 	case "missing":
 		recovery := "Run homepodctl playlists, then use homepodctl setup --choose or homepodctl setup --no-input --strict --playlist-id <id>."
@@ -148,7 +148,7 @@ func (r setupResult) playlistWarning(previous string) string {
 		}
 		return fmt.Sprintf("Saved playlist ID %q, but it was not found in the library. %s", id, recovery)
 	case "unchecked":
-		return fmt.Sprintf("Could not verify default playlist ID %q because playlist discovery failed. Run homepodctl setup after restoring library access.", id)
+		return fmt.Sprintf("%s playlist ID %q. Could not verify it because playlist discovery failed. Run homepodctl setup after restoring library access.", verb, id)
 	default:
 		return ""
 	}

@@ -143,7 +143,9 @@ saved AirPlay defaults, inspect the additional `discovery` object.
 | `discovery.playlist` | `state` is `found`, `unset`, `missing`, `unnamed` or `unchecked`. A match includes its `name`. For `unnamed`, the ID exists but the playlist needs a name in Music. The ID remains in `defaults.playlistId`. |
 | `playlists` | The matching saved playlist or up to three suggestions. Use `homepodctl playlists --limit 0` for the whole library. |
 
-`unchecked` means discovery failed. For a fixed route, verify the expected
+`unchecked` means discovery failed. If Music cannot list playlists, the
+warning tells you whether setup saved a new ID or kept the previous one.
+For a fixed route, verify the expected
 rooms are present and all `available`, and that the playlist is `found`.
 Native setup omits `discovery`. The published v0.4.0 also omits it.
 
