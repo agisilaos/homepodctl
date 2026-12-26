@@ -1,76 +1,62 @@
 # homepodctl
 
-<p align="center">
-  <img src="assets/logo-lockup.png" width="1600" height="705" alt="homepodctl logo">
-</p>
+Find AirPlay speakers and play Apple Music on your HomePods from a Mac.
 
-<p align="center">
-  <a href="https://github.com/agisilaos/homepodctl/releases">
-    <img src="https://img.shields.io/github/v/release/agisilaos/homepodctl?display_name=tag&sort=semver" alt="release">
-  </a>
-  <img src="https://img.shields.io/badge/platform-macOS-000000" alt="macOS">
-  <img src="https://img.shields.io/badge/arch-arm64%20%7C%20amd64-informational" alt="arm64 and amd64">
-</p>
+Requires macOS and the Music app. macOS may ask to let your terminal control Music.
 
-macOS CLI that controls Apple Music playback and routes audio to HomePods.
+[Install](#install) · [Quick start](#quick-start-airplay) · [Commands](#command-cheat-sheet) · [Troubleshooting](#common-gotchas) · [Docs](#docs)
 
 ## Install
 
-Homebrew (recommended):
+### Homebrew
 
 ```sh
-brew tap agisilaos/tap
-brew install homepodctl
+brew install agisilaos/tap/homepodctl
+homepodctl version
 ```
 
-The published v0.3.0 supports the commands shown by `homepodctl --help`.
-The guided `setup --choose` workflow below requires current source and is not
-available in v0.3.0.
-
-From source (run from this checkout):
+<details>
+<summary>Build from source with Go 1.27.1</summary>
 
 ```sh
+git clone https://github.com/agisilaos/homepodctl.git
+cd homepodctl
 make build
 ./homepodctl --help
 ```
 
-## Requirements
+Run the checkout binary with `./homepodctl` from this directory. The examples below use the installed command.
 
-- macOS with the Music app
-- `osascript` (built-in)
-- `shortcuts` (built-in, optional for the `native` backend)
-- Go toolchain to build (if building from source)
-
-## Permissions
-
-On first use, macOS may prompt you to allow your terminal (or the built binary) to control:
-
-- Music (via Apple Events)
-- Shortcuts (if you use the `native` backend)
-
-## Two playback backends
-
-- `--backend airplay`: selects Music.app AirPlay output device(s) and plays a playlist (the Mac is the sender).
-- `--backend native`: runs a Shortcuts automation you map in `config.json` (can be set up so HomePod plays natively).
-
-## Mental model (important)
-
-- **“Rooms” = AirPlay device names** as seen by Music.app (HomePods, Apple TVs, speakers, etc).
-- `out set` changes **Music.app’s current AirPlay outputs** (it does not edit your config).
-- `play` plays a **Music.app user playlist** (by fuzzy search or by ID).
-- `config.json` stores **defaults and aliases** (so `play` can use your saved rooms and playlist).
+</details>
 
 ## Usage
 
-These examples describe current source. After `make build`, use `./homepodctl`
-in place of `homepodctl` throughout this section so an older installed binary
-is not selected from PATH.
+### Quick start (AirPlay)
 
-Discover your devices and playlists, then save your default rooms and playlist:
+Check which speakers Music can see without changing playback.
+
+```sh
+homepodctl devices
+```
+
+Look for your speaker’s name. That name is a **room** in `homepodctl`. If it’s missing, check the AirPlay list in Music. If access was denied, check System Settings → Privacy & Security → Automation.
+
+Next, list the playlists in your library. Keep the playlist ID handy if two names look alike.
+
+```sh
+homepodctl playlists
+```
+
+### Save your defaults
+
+Choose one or more rooms and a playlist in an interactive terminal. This saves preferences without changing playback or the current outputs. Use [v0.4.0](https://github.com/agisilaos/homepodctl/releases/tag/v0.4.0) or later for the chooser.
 
 ```sh
 homepodctl setup --choose
 ```
+
+<details>
+<summary>Select rooms, skip a playlist or cancel</summary>
 
 The AirPlay chooser lists actual destinations and lets you select multiple
 available rooms by number. Saved default rooms are marked; pressing Enter keeps
@@ -81,25 +67,12 @@ default. Enter skips playlist search; after matches are shown, Enter searches
 again and `s` skips selection. `q` or EOF cancels the guided flow before saving.
 Setup saves preferences without changing Music.app's outputs or playback.
 
-After saving rooms and a playlist, give them a go:
+</details>
 
-```sh
-homepodctl play
-homepodctl status
-```
+<details>
+<summary>Set defaults without prompts and check diagnostics</summary>
 
-`play` starts your saved playlist through your saved rooms. Check status for the
-playing track and selected outputs, and listen for audio from those destinations.
-If you built from source, use `./homepodctl` for these commands.
-
-To inspect the saved target and rooms before starting playback:
-
-```sh
-homepodctl play --dry-run
-```
-
-This preview does not verify that the playlist or destinations are available;
-`play` followed by `status` checks the actual playback result.
+Setup writes configuration before checking devices. macOS can still ask for Automation permission.
 
 For prompt-free setup, run:
 
@@ -142,31 +115,29 @@ extra error envelope; errors before diagnostics retain their usual exit codes
 and stderr output. If playlists are empty or unavailable, setup provides discovery
 or recovery commands instead of an invented playback example.
 
-## Quick start (AirPlay)
+</details>
 
-Choose your default rooms and playlist once, then play and check them:
+### Preview playback
+
+After saving both defaults, check the selected rooms and playlist. The preview may read Music’s current outputs. It does not verify availability or start playback.
 
 ```sh
-homepodctl setup --choose
+homepodctl play --dry-run
+```
+
+### Play and check the result
+
+This starts your saved playlist on the selected speakers. Check the playing track and outputs, then listen in the intended rooms.
+
+```sh
 homepodctl play
 homepodctl status
 ```
 
-On later runs, start with `homepodctl play`; setup is only needed to change your
-preferences or check discovery. To play a different playlist or destination,
-supply an explicit target or room.
-List available AirPlay outputs (these names are what you pass as “rooms”).
-Use `homepodctl devices --help` for device fields and output options:
+If a command times out, check the room and `homepodctl status` before retrying. [Playback may already have changed](#uncertain-playback-outcomes).
 
-```sh
-homepodctl devices
-```
-
-List playlists from your Music library:
-
-```sh
-homepodctl playlists
-```
+<details>
+<summary>Choose a different playlist or room and follow playback</summary>
 
 Use the playback command printed by setup, or replace the placeholders below
 with a playlist ID and room name from those lists:
@@ -207,31 +178,10 @@ Watch changes:
 homepodctl status --watch 1s
 ```
 
-### Interactive TUI (Preview)
+</details>
 
-Open a live Music/AirPlay dashboard with playback, route, and focused-room
-volume controls:
-
-```sh
-homepodctl tui
-```
-
-The TUI shows Music.app's current track and every AirPlay Room reported by
-Music.app. It does **not** claim to observe independent native HomePod playback
-started through Siri, another device, or the Shortcuts-backed `native` backend.
-If native is your configured default, the interface calls out that boundary.
-
-Use Space for play/pause, `n`/`b` for next/previous, `s` to stop, arrows or
-`j`/`k` to focus a Room, `x` to stage a route change, Enter to apply it, and
-`+`/`-` to change the focused Room's volume. Press `?` for help and `q` to
-quit. Route changes are staged so multi-room edits apply once; an empty route
-is rejected.
-
-The default refresh interval is two seconds. Override it with
-`homepodctl tui --refresh 5s`; values below 500 ms are rejected. A failed
-refresh retains the last snapshot as visibly stale, disables mutations, and
-keeps retrying. The interface uses text and symbols in addition to color and
-honors the `NO_COLOR` environment variable. See the [TUI Preview guide](docs/tui-preview.md).
+<details>
+<summary>Look up a playlist by name or ID</summary>
 
 Search playlists by case-insensitive name substring (use `homepodctl playlists --help`
 for focused guidance):
@@ -256,18 +206,22 @@ to launch or a native property is unsupported, the CLI can use AppleScript
 for that read. If macOS denies access, check System Settings → Privacy & Security
 → Automation for the terminal or app running homepodctl.
 
-If a playlist name is ambiguous or tricky to match (emoji/whitespace), use IDs:
+Playlist discovery preserves names verbatim, including whitespace, tabs, newlines,
+and Unicode, through native JSON transport. Malformed or incomplete playlist
+metadata fails the command rather than returning a partial or corrupted list.
 
-```sh
-homepodctl playlists --query 'YOUR_SEARCH_TEXT'
-homepodctl play --playlist-id 'YOUR_PLAYLIST_ID'
-```
+For similar names, copy the persistent ID into `homepodctl play --playlist-id YOUR_PLAYLIST_ID --dry-run`.
 
 Omit the playlist target to use `defaults.playlistId`. Otherwise, supply exactly
 one target: positional query words, `--playlist <name>`, or `--playlist-id <id>`.
 Explicit targets override the saved playlist. Combining target forms or supplying
 a blank target is a usage error, including during `--dry-run`. If no target or
 default is available, `play` explains how to save or supply one.
+
+</details>
+
+<details>
+<summary>Volume, shuffle and preview behavior</summary>
 
 For AirPlay playback, `--volume` accepts 0–100 and overrides `defaults.volume`.
 With neither, playback leaves volume unchanged. An explicit volume requires
@@ -308,14 +262,71 @@ Shortcuts are omitted. These fields also appear under `plan` in `plan run` and
 `plan volume` JSON output and in their text previews. Alias previews do not search
 playlists or verify persistent IDs.
 
-Set volume (if rooms are omitted, uses `defaults.rooms`; if that’s empty, uses the currently selected outputs in Music.app):
+To change volume, run `homepodctl vol 50` for the default rooms or `homepodctl volume 35 "Living Room"` for a named room. Without defaults or explicit rooms, the command uses the selected outputs in Music.
+
+</details>
+
+### Interactive TUI (Preview)
+
+<details>
+<summary>Start the dashboard and use its keyboard shortcuts</summary>
+
+Open a live Music/AirPlay dashboard with playback, route, and focused-room
+volume controls:
 
 ```sh
-homepodctl vol 50
-homepodctl volume 35 "Living Room"
+homepodctl tui
 ```
 
+The TUI shows Music.app's current track and every AirPlay Room reported by
+Music.app. It does **not** claim to observe independent native HomePod playback
+started through Siri, another device, or the Shortcuts-backed `native` backend.
+If native is your configured default, the interface calls out that boundary.
+
+Use Space for play/pause, `n`/`b` for next/previous, `s` to stop, arrows or
+`j`/`k` to focus a Room, `x` to stage a route change, Enter to apply it, and
+`+`/`-` to change the focused Room's volume. Press `?` for help and `q` to
+quit. Route changes are staged so multi-room edits apply once; an empty route
+is rejected.
+
+The default refresh interval is two seconds. Override it with
+`homepodctl tui --refresh 5s`; values below 500 ms are rejected. A failed
+refresh retains the last snapshot as visibly stale, disables mutations, and
+keeps retrying. The interface uses text and symbols in addition to color and
+honors the `NO_COLOR` environment variable. See the [TUI Preview guide](docs/tui-preview.md).
+
+</details>
+
+## Requirements
+
+- macOS with the Music app
+- `osascript` (built-in)
+- `shortcuts` (built-in, optional for the `native` backend)
+- Go toolchain to build (if building from source)
+
+## Permissions
+
+On first use, macOS may prompt you to allow your terminal (or the built binary) to control:
+
+- Music (via Apple Events)
+- Shortcuts (if you use the `native` backend)
+
+## Two playback backends
+
+- `--backend airplay`: selects Music.app AirPlay output device(s) and plays a playlist (the Mac is the sender).
+- `--backend native`: runs a Shortcuts automation you map in `config.json` (can be set up so HomePod plays natively).
+
+## Mental model (important)
+
+- **“Rooms” = AirPlay device names** as seen by Music.app (HomePods, Apple TVs, speakers, etc).
+- `out set` changes **Music.app’s current AirPlay outputs** (it does not edit your config).
+- `play` plays a **Music.app user playlist** (by fuzzy search or by ID).
+- `config.json` stores **defaults and aliases** (so `play` can use your saved rooms and playlist).
+
 ## Config (defaults + aliases)
+
+<details>
+<summary>Set default rooms and playlists or create an alias</summary>
 
 Create minimal configuration without running discovery:
 
@@ -393,7 +404,12 @@ Run an alias from your config:
 homepodctl run bed-example
 ```
 
+</details>
+
 ## Native backend (optional)
+
+<details>
+<summary>Map commands to Shortcuts</summary>
 
 Setup with `--backend native` gives mapping guidance. Create your Shortcuts first,
 then edit `config.json` to map `room -> playlist -> shortcut name`. For example,
@@ -429,7 +445,12 @@ AirPlay playback only. Supplied option values are still validated on both backen
 
 Before a multi-room native playlist or volume action runs, `homepodctl` resolves the Shortcut mapping for every requested room. A missing mapping prevents all Shortcut executions. This is not transactional: if a Shortcut fails at runtime, earlier Shortcuts may already have succeeded.
 
+</details>
+
 ## Help
+
+<details>
+<summary>Command help, output modes and shell completion</summary>
 
 CLI help:
 
@@ -513,6 +534,8 @@ homepodctl volume 30 --dry-run --json
 homepodctl run bed --dry-run --json
 ```
 
+</details>
+
 ## Exit codes
 
 - `0`: success
@@ -527,6 +550,9 @@ is on stdout with step error details; pre-execution errors use stderr instead.
 See the [automation exit and output contract](docs/automation-v1-cli-spec.md#exit-codes).
 
 ## Command cheat sheet
+
+<details>
+<summary>Look up commands by task</summary>
 
 - `homepodctl devices` / `homepodctl out list`: list AirPlay devices
 - `homepodctl out set --room <name> ... [--json|--plain|--dry-run]`: select Music.app outputs
@@ -548,6 +574,8 @@ See the [automation exit and output contract](docs/automation-v1-cli-spec.md#exi
 - `homepodctl automation validate|plan|run|init ...`: routine workflows (non-interactive; `plan` or `run --dry-run` compiles an offline recipe, with live lookups deferred until execution; add `--json` to inspect resolved steps)
 - `homepodctl version`: version info
 
+</details>
+
 ## Common gotchas
 
 - **Flags belong to commands:** unrelated flags now produce a usage error. For example, `setup --volume 30` is rejected; use `play --volume 30` or `volume 30` instead.
@@ -557,48 +585,13 @@ See the [automation exit and output contract](docs/automation-v1-cli-spec.md#exi
 - **`out set` doesn’t edit config:** it only changes Music.app’s current outputs. Use `setup --choose`, `setup --room "Bedroom"`, or `config set defaults.rooms` to save default rooms.
 - **`play` needs a playlist:** run `setup --choose` to save one, or provide an explicit playlist target. Setup suggestions alone do not save a default playlist.
 
-## Release
+### Uncertain playback outcomes
 
-This tool is macOS-only (it relies on `osascript` + Music.app, and optionally `shortcuts`).
-
-- **Continuous verification:** `make verify` accepts development changes and checks the pinned helpers, module metadata, formatting, vet, tests, docs/help, a development-stamped binary and release fixtures without requiring a release version.
-- **Prepare release notes:** `make changelog-context VERSION=vX.Y.Z` gathers evidence through `scripts/changelog-context.sh`; prepare and review a concrete top changelog section with linked list items, then commit it.
-- **Release preflight:** `make release-check VERSION=vX.Y.Z` runs verification and additionally requires a clean checkout, an unpublished version and its reviewed top changelog section. `make release-check-ci` validates the historical top version and allows its existing tag.
-- **Release dry run:** `make release-dry-run VERSION=vX.Y.Z` builds and validates both archives, checksums, approved notes and the Ruby Homebrew formula without publication writes.
-- **Prebuilt binaries:** `make release VERSION=vX.Y.Z` publishes a GitHub Release and updates the Homebrew formula in `agisilaos/homebrew-tap`.
-- **Release toolchain:** Go 1.27.1 for local builds, release commands and all CI jobs.
-- **Release scripts:** `scripts/release-check.sh` and `scripts/release.sh`
-- **Release guide:** [Preparation, validation and publishing](RELEASING.md). Actual publication requires `main`; the selected tap branch and formula are prepared before tag/GitHub writes.
-- **Interrupted release:** the script reports the stopped step and command outcomes. Preserve the original artifacts and follow [manual recovery](docs/release-recovery.md); rerunning does not resume publication.
-- **`go install` (after publishing):** `go install github.com/agisilaos/homepodctl/cmd/homepodctl@latest`
-
-## Docs
-
-- TUI Preview design and usage: `docs/tui-preview.md`
-
-### Automation (v1 design)
-
-Automation commands are being designed for routine playback flows and agent usage.
-
-Design docs:
-
-- CLI spec: `docs/automation-v1-cli-spec.md`
-- User quickstart: `docs/automation/quickstart-user.md`
-- Agent quickstart: `docs/automation/quickstart-agent.md`
-- Troubleshooting matrix: `docs/automation/troubleshooting.md`
-- Preset templates: `docs/automation/presets/`
-
-Canonical presets included:
-
-- `docs/automation/presets/morning.yaml`
-- `docs/automation/presets/focus.yaml`
-- `docs/automation/presets/winddown.yaml`
-- `docs/automation/presets/party.yaml`
-- `docs/automation/presets/reset.yaml`
-
-## Disclaimer
-
-This project is not affiliated with Apple.
+Playback writes and configured Shortcuts run once. A timeout or other failure after
+launch may still have changed playback or routing; inspect the target room before
+retrying. CLI JSON errors use `OUTCOME_UNCERTAIN` and retain the backend failure exit
+code. The dashboard shows the same inspection guidance. Read-only Music discovery
+may retry transient errors; cancellation before dispatch starts no write.
 
 ### Configuration save failures
 
@@ -608,18 +601,6 @@ its permissions. New files use 0600. Symlink and directory config targets are
 rejected; use a regular config file. Run one config-writing process at a time.
 Atomic replacement does not promise power-loss durability or concurrent-writer
 coordination.
-
-### Uncertain playback outcomes
-
-Playback writes and configured Shortcuts run once. A timeout or other failure after
-launch may still have changed playback or routing; inspect the target room before
-retrying. CLI JSON errors use `OUTCOME_UNCERTAIN` and retain the backend failure exit
-code. The dashboard shows the same inspection guidance. Read-only Music discovery
-may retry transient errors; cancellation before dispatch starts no write.
-
-Playlist discovery preserves names verbatim, including whitespace, tabs, newlines,
-and Unicode, through native JSON transport. Malformed or incomplete playlist
-metadata fails the command rather than returning a partial or corrupted list.
 
 ### Offline playback help
 
@@ -638,3 +619,40 @@ Completed configuration changes or playback actions remain applied: inspect stat
 before retrying. The CLI does not retry writes or actions to recover a receipt,
 and status watching stops when stdout fails. TUI terminal rendering uses its own
 existing error handling.
+
+## Release
+
+This tool is macOS-only (it relies on `osascript` + Music.app, and optionally `shortcuts`).
+
+- **Continuous verification:** `make verify` accepts development changes and checks the pinned helpers, module metadata, formatting, vet, tests, docs/help, a development-stamped binary and release fixtures without requiring a release version.
+- **Prepare release notes:** `make changelog-context VERSION=vX.Y.Z` gathers evidence through `scripts/changelog-context.sh`; prepare and review a concrete top changelog section with linked list items, then commit it.
+- **Release preflight:** `make release-check VERSION=vX.Y.Z` runs verification and additionally requires a clean checkout, an unpublished version and its reviewed top changelog section. `make release-check-ci` validates the historical top version and allows its existing tag.
+- **Release dry run:** `make release-dry-run VERSION=vX.Y.Z` builds and validates both archives, checksums, approved notes and the Ruby Homebrew formula without publication writes.
+- **After approval** run `make release VERSION=vX.Y.Z` to publish a GitHub Release and update the Homebrew formula in `agisilaos/homebrew-tap`.
+- **Release toolchain:** Go 1.27.1 for local builds, release commands and all CI jobs.
+- **Release scripts:** `scripts/release-check.sh` and `scripts/release.sh`
+- **Release guide:** [Preparation, validation and publishing](RELEASING.md). Actual publication requires `main`; the selected tap branch and formula are prepared before tag/GitHub writes.
+- **Interrupted release:** the script reports the stopped step and command outcomes. Preserve the original artifacts and follow [manual recovery](docs/release-recovery.md); rerunning does not resume publication.
+- **`go install` (after publishing):** `go install github.com/agisilaos/homepodctl/cmd/homepodctl@latest`
+
+## Docs
+
+| Guide | What you’ll find |
+|---|---|
+| [Documentation index](docs/README.md) | Browse setup and reference guides |
+| [Dashboard](docs/tui-preview.md) | Control playback from the terminal |
+| [Changelog](CHANGELOG.md) | See release history |
+
+### Automation (v1 design)
+
+Start with the [user quickstart](docs/automation/quickstart-user.md) or [agent quickstart](docs/automation/quickstart-agent.md). See the [CLI specification](docs/automation-v1-cli-spec.md) and [troubleshooting guide](docs/automation/troubleshooting.md).
+
+Inspect the [preset templates](docs/automation/presets/) before running them.
+
+[Morning](docs/automation/presets/morning.yaml) · [Focus](docs/automation/presets/focus.yaml) · [Winddown](docs/automation/presets/winddown.yaml) · [Party](docs/automation/presets/party.yaml) · [Reset](docs/automation/presets/reset.yaml)
+
+## Disclaimer
+
+This project is not affiliated with Apple.
+
+<img src="assets/logo-lockup.png" width="270" alt="homepodctl logo">
