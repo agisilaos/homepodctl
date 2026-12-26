@@ -95,9 +95,9 @@ func TestAnyHelpers(t *testing.T) {
 	if len(objs) != 1 {
 		t.Fatalf("objs=%v", objs)
 	}
-	ss := anyStrings([]any{"Bedroom", " ", 1})
-	if len(ss) != 1 || ss[0] != "Bedroom" {
-		t.Fatalf("strings=%v", ss)
+	ss := anyStrings([]any{"Bedroom", " ", 1, ""})
+	if !slices.Equal(ss, []string{"Bedroom", " ", ""}) {
+		t.Fatalf("strings=%q", ss)
 	}
 }
 

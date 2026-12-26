@@ -44,9 +44,9 @@ func TestCLIPreviewRoomBoundaries(t *testing.T) {
 		{"play", "--dry-run", "--plain"},
 		{"plan", "play"},
 	} {
-		args = append(args, "--room", "Kitchen", "--room", "Living Room", "--room", `Den, "West"`, "--room", "Line\nBreak", "--playlist-id", "ID")
+		args = append(args, "--room", "Kitchen", "--room", "Living Room", "--room", `Den, "West"`, "--room", "Line\nBreak", "--room", "", "--room", " ", "--playlist-id", "ID")
 		result := cli.run(t, args...)
-		const want = `rooms=["Kitchen", "Living Room", "Den, \"West\"", "Line\nBreak"] playlist_id="ID"`
+		const want = `rooms=["Kitchen", "Living Room", "Den, \"West\"", "Line\nBreak", "", " "] playlist_id="ID"`
 		if result.ExitCode != 0 || result.Stderr != "" || !strings.Contains(result.Stdout, want) || strings.Count(result.Stdout, "\n") != 1 {
 			t.Errorf("%v: got %+v, want one line containing %s", args, result, want)
 		}

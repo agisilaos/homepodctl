@@ -179,8 +179,9 @@ dry-run action=play backend=airplay rooms=["Kitchen", "Living Room"] playlist_id
 ```
 
 Text previews from `--dry-run` and `plan` quote each room separately so names
-with spaces or commas stay together. They omit empty `playlist`, `playlist_id`
-and `shortcut` fields. Use `--json` in scripts to read the rooms and playlist ID.
+with spaces or commas stay together. An empty room argument appears as `""`.
+Previews omit empty `playlist`, `playlist_id` and `shortcut` fields.
+Use `--json` in scripts to read the rooms and playlist ID.
 
 ### Play and check the result
 

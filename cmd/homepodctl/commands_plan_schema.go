@@ -287,7 +287,7 @@ func anyStrings(v any) []string {
 	}
 	out := make([]string, 0, len(arr))
 	for _, item := range arr {
-		if s, ok := item.(string); ok && strings.TrimSpace(s) != "" {
+		if s, ok := item.(string); ok {
 			out = append(out, s)
 		}
 	}
