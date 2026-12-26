@@ -252,22 +252,17 @@ func printPlanResponse(resp planResponse) {
 	playlistID, _ := resp.Plan["playlistId"].(string)
 	shortcut, _ := resp.Plan["shortcut"].(string)
 	rooms := anyStrings(resp.Plan["rooms"])
-	fmt.Fprintf(checkedOutput{os.Stdout}, "plan command=%s action=%s backend=%s dry_run=true rooms=%s playlist=%q playlist_id=%q shortcut=%q",
-		resp.Command,
-		action,
-		backend,
-		strings.Join(rooms, ","),
-		playlist,
-		playlistID,
-		shortcut,
-	)
+	w := checkedOutput{os.Stdout}
+	fmt.Fprintf(w, "plan command=%s action=%s backend=%s dry_run=true rooms=%s",
+		resp.Command, action, backend, formatRoomList(rooms))
+	writePreviewTargets(w, playlist, playlistID, shortcut)
 	if volume, ok := resp.Plan["volume"].(float64); ok {
-		fmt.Fprintf(checkedOutput{os.Stdout}, " volume=%.0f", volume)
+		fmt.Fprintf(w, " volume=%.0f", volume)
 	}
 	if shuffle, ok := resp.Plan["shuffle"].(bool); ok {
-		fmt.Fprintf(checkedOutput{os.Stdout}, " shuffle=%t", shuffle)
+		fmt.Fprintf(w, " shuffle=%t", shuffle)
 	}
-	fmt.Fprintln(checkedOutput{os.Stdout})
+	fmt.Fprintln(w)
 }
 
 func anyObjects(v any) []map[string]any {

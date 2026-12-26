@@ -170,6 +170,17 @@ After saving both defaults, check the selected rooms and playlist. The preview m
 homepodctl play --dry-run
 ```
 
+For a saved playlist, look for `playlist_id` alongside the rooms. For example,
+the development build shows a two-room preview like this.
+
+```text
+dry-run action=play backend=airplay rooms=["Kitchen", "Living Room"] playlist_id="FA00000000000004" shuffle=false
+```
+
+Text previews from `--dry-run` and `plan` quote each room separately so names
+with spaces or commas stay together. They omit empty `playlist`, `playlist_id`
+and `shortcut` fields. Use `--json` in scripts to read the rooms and playlist ID.
+
 ### Play and check the result
 
 This starts your saved playlist on the selected speakers. Check the playing track and outputs, then listen in the intended rooms.

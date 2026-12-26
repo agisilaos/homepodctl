@@ -88,21 +88,16 @@ func writeActionOutput(action string, jsonOut bool, plainOut bool, out actionRes
 		if quiet {
 			return
 		}
-		fmt.Fprintf(checkedOutput{os.Stdout}, "dry-run action=%s backend=%s rooms=%s playlist=%q playlist_id=%q shortcut=%q",
-			action,
-			out.Backend,
-			strings.Join(out.Rooms, ","),
-			out.Playlist,
-			out.PlaylistID,
-			out.Shortcut,
-		)
+		w := checkedOutput{os.Stdout}
+		fmt.Fprintf(w, "dry-run action=%s backend=%s rooms=%s", action, out.Backend, formatRoomList(out.Rooms))
+		writePreviewTargets(w, out.Playlist, out.PlaylistID, out.Shortcut)
 		if out.Volume != nil {
-			fmt.Fprintf(checkedOutput{os.Stdout}, " volume=%d", *out.Volume)
+			fmt.Fprintf(w, " volume=%d", *out.Volume)
 		}
 		if out.Shuffle != nil {
-			fmt.Fprintf(checkedOutput{os.Stdout}, " shuffle=%t", *out.Shuffle)
+			fmt.Fprintf(w, " shuffle=%t", *out.Shuffle)
 		}
-		fmt.Fprintln(checkedOutput{os.Stdout})
+		fmt.Fprintln(w)
 	}
 }
 
@@ -116,6 +111,18 @@ func quotedRoomNames(names []string) []string {
 		quoted[i] = strconv.Quote(name)
 	}
 	return quoted
+}
+
+func writePreviewTargets(w checkedOutput, playlist, playlistID, shortcut string) {
+	if playlist != "" {
+		fmt.Fprintf(w, " playlist=%q", playlist)
+	}
+	if playlistID != "" {
+		fmt.Fprintf(w, " playlist_id=%q", playlistID)
+	}
+	if shortcut != "" {
+		fmt.Fprintf(w, " shortcut=%q", shortcut)
+	}
 }
 
 type parsedArgs struct {

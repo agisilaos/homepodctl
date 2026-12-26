@@ -7,6 +7,52 @@ import (
 	"testing"
 )
 
+func TestCLITextPreviewTargets(t *testing.T) {
+	cli := newCLIHarness(t)
+	for _, setting := range [][]string{
+		{"defaults.rooms", "Living Room"},
+		{"defaults.playlistId", "SAVED"},
+		{"aliases.evening.shortcut", "Evening Mix"},
+	} {
+		if result := cli.run(t, "config", "set", setting[0], setting[1]); result.ExitCode != 0 {
+			t.Fatalf("configure: %+v", result)
+		}
+	}
+
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"play", "--dry-run"}, `dry-run action=play backend=airplay rooms=["Living Room"] playlist_id="SAVED" shuffle=false`},
+		{[]string{"plan", "play"}, `plan command=play action=play backend=airplay dry_run=true rooms=["Living Room"] playlist_id="SAVED" shuffle=false`},
+		{[]string{"play", "--dry-run", "--plain", "--playlist", `Mix "B"`, "--volume", "0"}, `dry-run action=play backend=airplay rooms=["Living Room"] playlist="Mix \"B\"" volume=0 shuffle=false`},
+		{[]string{"plan", "play", "--backend", "native", "Focus"}, `plan command=play action=play backend=native dry_run=true rooms=["Living Room"] playlist="Focus"`},
+		{[]string{"run", "evening", "--dry-run"}, `dry-run action=run backend=airplay rooms=["Living Room"] shortcut="Evening Mix"`},
+		{[]string{"plan", "volume", "0"}, `plan command=volume action=volume backend=airplay dry_run=true rooms=["Living Room"] volume=0`},
+	} {
+		result := cli.run(t, tc.args...)
+		if result.ExitCode != 0 || result.Stderr != "" || result.Stdout != tc.want+"\n" {
+			t.Errorf("%v: got %+v, want %q", tc.args, result, tc.want)
+		}
+	}
+}
+
+func TestCLIPreviewRoomBoundaries(t *testing.T) {
+	cli := newCLIHarness(t)
+	for _, args := range [][]string{
+		{"play", "--dry-run"},
+		{"play", "--dry-run", "--plain"},
+		{"plan", "play"},
+	} {
+		args = append(args, "--room", "Kitchen", "--room", "Living Room", "--room", `Den, "West"`, "--room", "Line\nBreak", "--playlist-id", "ID")
+		result := cli.run(t, args...)
+		const want = `rooms=["Kitchen", "Living Room", "Den, \"West\"", "Line\nBreak"] playlist_id="ID"`
+		if result.ExitCode != 0 || result.Stderr != "" || !strings.Contains(result.Stdout, want) || strings.Count(result.Stdout, "\n") != 1 {
+			t.Errorf("%v: got %+v, want one line containing %s", args, result, want)
+		}
+	}
+}
+
 func TestCLIPlayPreviewSettings(t *testing.T) {
 	cli := newCLIHarness(t)
 	for _, args := range [][]string{
