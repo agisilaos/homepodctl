@@ -39,7 +39,11 @@ func (r setupResult) validateStrict(opts setupOptions) error {
 		}
 	}
 	if opts.playlistID != "" && r.Discovery.Playlist.State != "found" {
-		issues = append(issues, fmt.Sprintf("playlist ID %q was not found. Check homepodctl playlists --limit 0.", opts.playlistID))
+		if r.Discovery.Playlist.State == "unnamed" {
+			issues = append(issues, fmt.Sprintf("playlist ID %q has a blank name. Rename the playlist in Music or choose a named playlist.", opts.playlistID))
+		} else {
+			issues = append(issues, fmt.Sprintf("playlist ID %q was not found. Check homepodctl playlists --limit 0.", opts.playlistID))
+		}
 	}
 	if len(issues) > 0 {
 		return &native.ConfigError{Op: "validate", Err: fmt.Errorf("%s No changes saved.", strings.Join(issues, " "))}
@@ -68,12 +72,17 @@ func checkSetupPlaylist(id string, playlists []music.UserPlaylist, discovered bo
 	if id == "" {
 		return setupPlaylist{State: "unset"}, setupPlaylistSuggestions(playlists)
 	}
+	state := "missing"
 	for _, playlist := range playlists {
-		if playlist.PersistentID == id && usableSetupPlaylist(playlist) {
+		if playlist.PersistentID != id {
+			continue
+		}
+		if usableSetupPlaylist(playlist) {
 			return setupPlaylist{State: "found", Name: playlist.Name}, []music.UserPlaylist{playlist}
 		}
+		state = "unnamed"
 	}
-	return setupPlaylist{State: "missing"}, setupPlaylistSuggestions(playlists)
+	return setupPlaylist{State: state}, setupPlaylistSuggestions(playlists)
 }
 
 type setupRoom struct {

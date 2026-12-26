@@ -22,8 +22,8 @@ func TestSetupStrictRejectsWholeChange(t *testing.T) {
 		{"offline", "Patio", "F", "unavailable"},
 		{"duplicate name", "Studio", "F", "ambiguous"},
 		{"missing playlist", "Kitchen", "bad", `"bad"`},
-		{"empty playlist name", "Kitchen", "empty", `"empty"`},
-		{"blank playlist name", "Kitchen", "blank", `"blank"`},
+		{"empty playlist name", "Kitchen", "empty", `playlist ID "empty" has a blank name`},
+		{"blank playlist name", "Kitchen", "blank", `playlist ID "blank" has a blank name`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			path := setupWorkflowEnvironment(t)

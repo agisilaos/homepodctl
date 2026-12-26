@@ -283,7 +283,8 @@ For scripts:
 
 Before saving:
   --strict checks supplied AirPlay settings. Pass --room or --playlist-id or both.
-  Each name must match one available device. The ID must exist in the library.
+  Each room must match one available device. The playlist ID must match
+  a library playlist with a nonblank name. Rename unnamed playlists in Music.
   A mismatch exits 3. If diagnostics or required discovery fail, setup exits 1.
   Neither failure writes a file. With --json, read errors on stderr.
   Omitted preferences stay as saved, even when offline. Omit --strict with --choose.

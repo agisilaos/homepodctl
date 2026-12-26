@@ -355,10 +355,16 @@ func TestSetupPlaylistDiscovery(t *testing.T) {
 		{name: "unset", state: "unset"},
 		{name: "found", id: "F", state: "found", title: "Focus"},
 		{name: "missing", id: "OLD", state: "missing"},
+		{name: "blank name", id: "B", state: "unnamed"},
 		{name: "failed read", id: "F", state: "unchecked", failed: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			setupWorkflowEnvironment(t)
+			if tc.state == "unnamed" {
+				listUserPlaylists = func(context.Context, string, int) ([]music.UserPlaylist, error) {
+					return []music.UserPlaylist{{Name: "  ", PersistentID: "B"}, {Name: "Focus", PersistentID: "F"}}, nil
+				}
+			}
 			if tc.failed {
 				listUserPlaylists = func(context.Context, string, int) ([]music.UserPlaylist, error) {
 					return []music.UserPlaylist{{Name: "Partial", PersistentID: "F"}}, errors.New("access denied")
@@ -379,11 +385,23 @@ func TestSetupPlaylistDiscovery(t *testing.T) {
 				}
 				Playlists []music.UserPlaylist
 				Warnings  []string
+				Next      []string
 			}
 			if err := json.Unmarshal([]byte(out), &report); err != nil {
 				t.Fatal(err)
 			}
 			got := report.Discovery
+			if tc.state == "unnamed" {
+				warning := strings.Join(report.Warnings, " ")
+				if !strings.Contains(warning, "blank name") || !strings.Contains(warning, "Rename") || strings.Contains(warning, "not found") {
+					t.Errorf("unexpected warning for unnamed playlist: %s", warning)
+				}
+				for _, step := range report.Next {
+					if step == "homepodctl play" || strings.HasPrefix(step, "homepodctl play ") {
+						t.Errorf("suggested playback for an unnamed playlist: %s", step)
+					}
+				}
+			}
 			if tc.state == "missing" && !strings.Contains(strings.Join(report.Warnings, " "), "setup --no-input --strict --playlist-id") {
 				t.Errorf("missing strict recovery for an unknown playlist: %v", report.Warnings)
 			}

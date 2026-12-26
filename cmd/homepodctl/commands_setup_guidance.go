@@ -90,7 +90,8 @@ func (r *setupResult) addGuidance(previous native.DefaultsConfig, library []musi
 		}
 	}
 
-	if len(r.Playlists) == 0 || r.Discovery.Playlist.State == "missing" {
+	playlistState := r.Discovery.Playlist.State
+	if len(r.Playlists) == 0 || (playlistState != "found" && playlistState != "unset") {
 		r.Next = append(r.Next, "homepodctl playlists")
 		if r.Defaults.PlaylistID != "" && !slices.Contains(r.Next, "homepodctl setup --choose") {
 			r.Next = append(r.Next, "homepodctl setup --choose")
@@ -104,7 +105,7 @@ func (r *setupResult) addGuidance(previous native.DefaultsConfig, library []musi
 	if r.suggestedRoom != "" {
 		suffix = " --room=" + shellArrayLiteral([]string{r.suggestedRoom})
 	}
-	if r.Discovery.Playlist.State == "found" {
+	if playlistState == "found" {
 		r.Next = append([]string{"homepodctl play" + suffix}, r.Next...)
 		return
 	}
@@ -134,6 +135,12 @@ func (room setupRoom) warning() string {
 func (r setupResult) playlistWarning(previous string) string {
 	id := r.Defaults.PlaylistID
 	switch r.Discovery.Playlist.State {
+	case "unnamed":
+		verb := "Saved"
+		if id == previous {
+			verb = "Kept"
+		}
+		return fmt.Sprintf("%s playlist ID %q, but the playlist has a blank name. Rename it in Music or choose a named playlist with homepodctl setup --choose or homepodctl setup --no-input --strict --playlist-id <id>.", verb, id)
 	case "missing":
 		recovery := "Run homepodctl playlists, then use homepodctl setup --choose or homepodctl setup --no-input --strict --playlist-id <id>."
 		if id == previous {
