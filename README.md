@@ -181,7 +181,7 @@ homepodctl status --watch 1s
 </details>
 
 <details>
-<summary>Look up a playlist by name or ID</summary>
+<summary>Search by name and preview playback by ID</summary>
 
 Search playlists by case-insensitive name substring (use `homepodctl playlists --help`
 for focused guidance):
@@ -210,7 +210,7 @@ Playlist discovery preserves names verbatim, including whitespace, tabs, newline
 and Unicode, through native JSON transport. Malformed or incomplete playlist
 metadata fails the command rather than returning a partial or corrupted list.
 
-For similar names, copy the persistent ID into `homepodctl play --playlist-id YOUR_PLAYLIST_ID --dry-run`.
+For similar names, run `homepodctl playlists --limit 0 --plain` to match each name to its persistent ID. Copy the ID into `homepodctl play --playlist-id YOUR_PLAYLIST_ID --dry-run`. The preview shows the requested ID without checking whether the playlist still exists.
 
 Omit the playlist target to use `defaults.playlistId`. Otherwise, supply exactly
 one target: positional query words, `--playlist <name>`, or `--playlist-id <id>`.
