@@ -52,8 +52,13 @@ type setupPlaylist struct {
 	Name  string `json:"name,omitempty"`
 }
 
-// Match the saved ID against the full library before limiting suggestions.
+func usableSetupPlaylist(playlist music.UserPlaylist) bool {
+	return strings.TrimSpace(playlist.PersistentID) != "" && strings.TrimSpace(playlist.Name) != ""
+}
+
+// Match the saved ID as playback does, without rewriting the saved preference.
 func checkSetupPlaylist(id string, playlists []music.UserPlaylist, discovered bool) (setupPlaylist, []music.UserPlaylist) {
+	id = strings.TrimSpace(id)
 	if !discovered {
 		if id == "" {
 			return setupPlaylist{State: "unset"}, nil
@@ -64,7 +69,7 @@ func checkSetupPlaylist(id string, playlists []music.UserPlaylist, discovered bo
 		return setupPlaylist{State: "unset"}, setupPlaylistSuggestions(playlists)
 	}
 	for _, playlist := range playlists {
-		if playlist.PersistentID == id {
+		if playlist.PersistentID == id && usableSetupPlaylist(playlist) {
 			return setupPlaylist{State: "found", Name: playlist.Name}, []music.UserPlaylist{playlist}
 		}
 	}

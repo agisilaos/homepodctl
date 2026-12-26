@@ -16,7 +16,7 @@ import (
 func setupPlaylistSuggestions(playlists []music.UserPlaylist) []music.UserPlaylist {
 	valid := make([]music.UserPlaylist, 0, len(playlists))
 	for _, playlist := range playlists {
-		if strings.TrimSpace(playlist.Name) != "" && strings.TrimSpace(playlist.PersistentID) != "" {
+		if usableSetupPlaylist(playlist) {
 			valid = append(valid, playlist)
 		}
 	}

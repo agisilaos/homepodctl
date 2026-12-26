@@ -117,11 +117,14 @@ func cmdSetup(ctx context.Context, args []string) {
 	var path string
 	if opts.choose || opts.strict {
 		path, err = configPath()
+		if err != nil {
+			die(&native.ConfigError{Op: "resolve", Err: err})
+		}
 	} else {
 		path, err = initConfig()
-	}
-	if err != nil {
-		die(err)
+		if err != nil {
+			die(err)
+		}
 	}
 	cfg, err := loadConfigOptional()
 	if err != nil {

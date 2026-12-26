@@ -127,7 +127,7 @@ func chooseSetupRooms(reader *bufio.Reader, out io.Writer, defaults []string, de
 func chooseSetupPlaylist(reader *bufio.Reader, out io.Writer, playlists []music.UserPlaylist) (*music.UserPlaylist, error) {
 	ordered := make([]music.UserPlaylist, 0, len(playlists))
 	for _, playlist := range playlists {
-		if strings.TrimSpace(playlist.PersistentID) != "" && strings.TrimSpace(playlist.Name) != "" {
+		if usableSetupPlaylist(playlist) {
 			ordered = append(ordered, playlist)
 		}
 	}

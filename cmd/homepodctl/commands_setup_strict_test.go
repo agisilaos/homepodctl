@@ -22,9 +22,17 @@ func TestSetupStrictRejectsWholeChange(t *testing.T) {
 		{"offline", "Patio", "F", "unavailable"},
 		{"duplicate name", "Studio", "F", "ambiguous"},
 		{"missing playlist", "Kitchen", "bad", `"bad"`},
+		{"empty playlist name", "Kitchen", "empty", `"empty"`},
+		{"blank playlist name", "Kitchen", "blank", `"blank"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			path := setupWorkflowEnvironment(t)
+			listUserPlaylists = func(context.Context, string, int) ([]music.UserPlaylist, error) {
+				return []music.UserPlaylist{
+					{Name: "Focus", PersistentID: "F"}, {Name: "Zebra", PersistentID: "Z"},
+					{PersistentID: "empty"}, {Name: " \t ", PersistentID: "blank"},
+				}, nil
+			}
 			listAirPlayDevices = func(context.Context) ([]music.AirPlayDevice, error) {
 				return []music.AirPlayDevice{
 					{Name: "Kitchen", Available: true}, {Name: "Patio"},
@@ -50,6 +58,17 @@ func TestSetupStrictRejectsWholeChange(t *testing.T) {
 				t.Fatalf("rejected update changed file: %s, err=%v", after, err)
 			}
 		})
+	}
+}
+
+func TestCLISetupStrictConfigPathFailure(t *testing.T) {
+	cli := setupCLIHarness(t, false)
+	cli.env = append(cli.env, "HOME=", "XDG_CONFIG_HOME=")
+	result := cli.run(t, "setup", "--strict", "--room", "Kitchen", "--json")
+	var response jsonErrorResponse
+	if err := json.Unmarshal([]byte(result.Stderr), &response); err != nil || result.Stdout != "" ||
+		result.ExitCode != exitConfig || response.Error.Code != "CONFIG_ERROR" || !strings.Contains(response.Error.Message, "resolve config") {
+		t.Fatalf("unexpected config resolution failure: %+v", result)
 	}
 }
 

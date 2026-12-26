@@ -326,6 +326,27 @@ func TestSetupReportsRoomDiscoveryAndOriginalMembership(t *testing.T) {
 	}
 }
 
+func TestSetupDiscoversTrimmedPlaylistIDWithoutRewriting(t *testing.T) {
+	path := setupWorkflowEnvironment(t)
+	const saved = " F "
+	if err := native.SaveConfig(&native.Config{Defaults: native.DefaultsConfig{Rooms: []string{"Kitchen"}, PlaylistID: saved}}); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, recovered := captureStdoutAndRecover(t, func() { cmdSetup(context.Background(), []string{"--json"}) })
+	var report setupResult
+	if recovered != nil || json.Unmarshal([]byte(out), &report) != nil || report.Discovery == nil ||
+		report.Discovery.Playlist != (setupPlaylist{State: "found", Name: "Focus"}) || report.Defaults.PlaylistID != saved {
+		t.Fatalf("unexpected discovery: %s %v", out, recovered)
+	}
+	if after, err := os.ReadFile(path); err != nil || string(before) != string(after) {
+		t.Fatalf("discovery changed saved config: %s %v", after, err)
+	}
+}
+
 func TestSetupPlaylistDiscovery(t *testing.T) {
 	for _, tc := range []struct {
 		name, id, state, title string

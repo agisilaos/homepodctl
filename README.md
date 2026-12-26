@@ -106,7 +106,8 @@ homepodctl setup --no-input --strict --room 'YOUR_ROOM_NAME' --playlist-id 'YOUR
 
 `--strict` checks only the settings you supply. Provide at least one `--room`
 or a `--playlist-id`. Each room name must identify a single available device,
-and the playlist ID must exist. A mismatch exits `3` (`CONFIG_ERROR`).
+and the playlist ID must match a library playlist with a nonblank name.
+A mismatch exits `3` (`CONFIG_ERROR`).
 If diagnostics, device discovery or a required library lookup fail, setup exits
 `1`. Neither failure creates or changes the config file.
 With `--json`, these errors go to stderr and stdout is empty.
