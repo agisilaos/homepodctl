@@ -1,29 +1,42 @@
-homepodctl setup - onboard and verify local environment
+homepodctl setup - save defaults and check Music without changing playback
 
 Usage:
-  homepodctl setup [--backend airplay|native] [--room <name> ...] [--playlist-id <id>] [--choose] [--json] [--no-input]
+  homepodctl setup [--backend airplay|native] [--room <name> ...] [--playlist-id <id>] [--choose | --strict] [--json] [--no-input]
 
-Notes:
-  - Creates minimal config: AirPlay, empty rooms, no default playlist/volume or example aliases/mappings.
-  - Preserves existing settings unless --backend, --room, --playlist-id, or a selection replaces them.
-  - Discovers Music.app destinations and library playlists; prints commands using actual names and IDs.
-  - Without saved rooms, suggestions prefer HomePods, then other destinations, then the Mac; no preference is inferred.
-  - --choose opts into AirPlay room selection and an optional default playlist search; the playlist is saved by persistent ID.
-  - --room skips the room prompt; --playlist-id skips the playlist prompt.
-  - Enter preserves rooms or skips playlist search; s skips displayed playlist choices. Skipping preserves the saved playlist.
-  - With an available saved playlist and rooms, prints homepodctl play and homepodctl status to try and check them.
-  - Setup does not start playback or change Music.app's outputs.
-  - q or EOF cancels before writing.
-  - --choose requires terminal stdin and cannot be combined with --no-input, --json, --quiet, or native setup.
-  - Without --choose, setup never asks for input. --no-input does not suppress macOS permission dialogs.
-  - Offline/missing/duplicate room names are reported and preserved; playlist discovery failure is a warning.
-  - Exits 1 when diagnostics report ok=false, including in JSON and quiet modes.
-  - Warnings and an empty device list are nonfatal. Noninteractive configuration is saved before diagnostics.
-  - JSON adds optional playlists, playlistError, and warnings fields; next remains a list of commands.
-
-Examples:
+In a terminal:
   homepodctl setup --choose
-  homepodctl play
-  homepodctl status
-  homepodctl setup --no-input --json
-  homepodctl setup --room "YOUR_ROOM_NAME" --playlist-id "YOUR_PLAYLIST_ID" --no-input
+  homepodctl play --dry-run
+
+  Pick rooms and a library playlist to use homepodctl play on its own.
+  Enter keeps saved rooms or skips playlist search. At the matches, Enter
+  searches again and s skips. Skipping keeps an existing default playlist.
+  q or EOF cancels before saving. Setup leaves Music's outputs unchanged.
+  --choose requires AirPlay and terminal input. Omit --json, --quiet and --no-input.
+
+For scripts:
+  homepodctl devices --json
+  homepodctl playlists --query "YOUR_SEARCH_TEXT" --json
+  homepodctl setup --no-input --strict --room "YOUR_ROOM_NAME" --playlist-id "YOUR_PLAYLIST_ID" --json
+
+  Use the exact playlist's persistentID. Repeat --room for every room to keep.
+  Each supplied setting replaces its default. Omit --playlist-id to keep the saved playlist.
+  Without --choose, setup never prompts. macOS can still ask for Automation access.
+
+Before saving:
+  --strict checks supplied AirPlay settings. Pass --room or --playlist-id or both.
+  Each name must match one available device. The ID must exist in the library.
+  A mismatch exits 3. If diagnostics or required discovery fail, setup exits 1.
+  Neither failure writes a file. With --json, read errors on stderr.
+  Omitted preferences stay as saved, even when offline. Omit --strict with --choose.
+
+Results:
+  Plain setup initializes empty AirPlay defaults on first use and checks discovery.
+  Suggestions do not set defaults. Without saved rooms, play can use Music's current outputs.
+  The preview shows the resolved request. It does not check availability or start playback.
+  AirPlay JSON reports discovery.rooms with state and previouslySaved, plus discovery.playlist.
+  playlists contains the saved match or up to three suggestions. For the full list,
+  use homepodctl playlists --limit 0.
+  Without --strict, scripted setup saves before checking, including typos.
+  Exit 0 means diagnostics passed. Check warnings and discovery for missing or offline defaults.
+  Warnings alone are nonfatal. An empty device list cannot satisfy a strict room check.
+  Without --strict, exit 1 after diagnostics leaves saved changes in place.

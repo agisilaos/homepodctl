@@ -65,14 +65,18 @@ Then you can search your Music library and choose a default playlist, saved by
 persistent ID. Playlist selection is optional: skipping preserves an existing
 default. Enter skips playlist search; after matches are shown, Enter searches
 again and `s` skips selection. `q` or EOF cancels the guided flow before saving.
-Setup saves preferences without changing Music.app's outputs or playback.
+If you skip the playlist on your first run, supply one each time or rerun
+`homepodctl setup --choose` to save one. If you skip rooms, playback can use
+Music’s current outputs. Suggested rooms are examples.
 
 </details>
 
 <details>
 <summary>Set defaults without prompts and check diagnostics</summary>
 
-Setup writes configuration before checking devices. macOS can still ask for Automation permission.
+For scripts, use `--strict` to check AirPlay settings before saving. This option is
+in the development build. Check `homepodctl setup --help` for availability.
+macOS can still ask for Automation permission.
 
 For prompt-free setup, run:
 
@@ -87,19 +91,60 @@ commands using real playlist IDs. With no saved rooms, examples prefer available
 HomePods, then other destinations, then the Mac's speakers; this suggestion does
 not save a preference.
 Fresh configuration uses AirPlay with empty default rooms and no default
-playlist, volume, aliases, or Shortcut mappings. To save known rooms and a playlist
-directly, use names from `homepodctl devices` and an ID from `homepodctl playlists`:
+playlist, volume, aliases, or Shortcut mappings.
+
+**Protect working defaults.** Check `homepodctl devices --json` for one
+available device per name. Run `homepodctl playlists --query 'Deep Focus' --limit 0 --json` with
+your playlist name and use the exact match's `persistentID`. If multiple names
+match, confirm the ID before saving.
+
+With the development build, pass `--strict` to reject a mistake before writing.
+
+```sh
+homepodctl setup --no-input --strict --room 'YOUR_ROOM_NAME' --playlist-id 'YOUR_PLAYLIST_ID' --json
+```
+
+`--strict` checks only the settings you supply. Provide at least one `--room`
+or a `--playlist-id`. Each room name must identify a single available device,
+and the playlist ID must exist. A mismatch exits `3` (`CONFIG_ERROR`).
+If diagnostics, device discovery or a required library lookup fail, setup exits
+`1`. Neither failure creates or changes the config file.
+With `--json`, these errors go to stderr and stdout is empty.
+Use `--strict` with AirPlay and explicit settings. Omit it for `--choose` or native setup.
+
+On v0.4.0, or to intentionally save offline preferences, omit `--strict`.
+Check names first because a typo can replace a working room even if setup warns you.
 
 ```sh
 homepodctl setup --no-input --room 'YOUR_ROOM_NAME' --playlist-id 'YOUR_PLAYLIST_ID'
 ```
 
-Repeat `--room` to save multiple rooms. Explicit `--room` values replace saved
-default rooms and skip the room chooser; `--playlist-id` replaces the saved
-playlist and skips the playlist chooser, including with `--choose`. Missing or
-offline saved rooms and a missing saved playlist are preserved and reported with
-recovery next steps. Setup does not infer defaults from current outputs or choose
-a default playlist automatically.
+Repeat `--room` for **every** room you want to keep. For example, to correct a
+room while keeping the saved playlist, substitute your own names here.
+
+```sh
+homepodctl setup --no-input --strict --room Kitchen --room 'Living Room' --json
+```
+
+Each explicit setting replaces that default and skips its prompt in `--choose`.
+Omitting a setting in noninteractive setup preserves it, even if a room is
+offline or a playlist is missing. Setup never infers defaults from current outputs.
+
+**Reading setup results**
+
+The development build summarizes saved and unchanged preferences before diagnostics.
+In `homepodctl setup --no-input --json`, `ok` describes diagnostics. To check your
+saved AirPlay defaults, inspect the additional `discovery` object.
+
+| Field | Meaning |
+| --- | --- |
+| `discovery.rooms` | One entry per saved room, in order, or `[]` when none are saved. Each has a `name`, a `state` of `available`, `unavailable`, `ambiguous`, `missing` or `unchecked`, and `previouslySaved` indicating whether that exact name was already a default before this run. |
+| `discovery.playlist` | `state` is `found`, `unset`, `missing` or `unchecked`. A match includes its `name`. The ID remains in `defaults.playlistId`. |
+| `playlists` | The matching saved playlist or up to three suggestions. Use `homepodctl playlists --limit 0` for the whole library. |
+
+`unchecked` means discovery failed. For a fixed route, verify the expected
+rooms are present and all `available`, and that the playlist is `found`.
+Native setup omits `discovery`. The published v0.4.0 also omits it.
 
 `--choose` requires interactive terminal input and AirPlay. Combining it with
 `--no-input`, `--json`, `--quiet`, redirected input, or the native backend exits
@@ -566,7 +611,7 @@ See the [automation exit and output contract](docs/automation-v1-cli-spec.md#exi
 - `homepodctl native-run --shortcut <name> [--json|--dry-run]`: run a Shortcut directly
 - `homepodctl config validate|get|set ...`: validate and edit config values (`defaults.*`)
 - `homepodctl config-init`: create minimal configuration
-- `homepodctl setup [--choose|--no-input] [--backend ...] [--room ...] [--playlist-id ...]`: discover devices and playlists, save defaults, and suggest next steps
+- `homepodctl setup [--choose|--strict] [--no-input] [--backend ...] [--room ...] [--playlist-id ...]`: discover devices and playlists, save defaults, and suggest next steps
 - `homepodctl doctor`: diagnostics checklist
 - `homepodctl completion <bash|zsh|fish>`: generate completion script
 - `homepodctl plan <command> ...`: preview resolved execution; target `--dry-run`/`--json` flags are canonicalized to safe values, while arguments after a target `--` stay literal

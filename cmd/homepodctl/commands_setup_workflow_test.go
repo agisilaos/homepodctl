@@ -115,8 +115,26 @@ func TestSetupGuidedCompletionSavesPlaybackDefaults(t *testing.T) {
 	if !reflect.DeepEqual(cfg.Defaults.Rooms, []string{"Kitchen"}) || cfg.Defaults.PlaylistID != "F" || cfg.Defaults.Volume != nil || len(cfg.Aliases) != 0 || len(cfg.Native.Playlists) != 0 {
 		t.Fatalf("unexpected saved preferences: %+v", cfg)
 	}
+	requireSetupSummary(t, out, `Saved "Focus" for "Kitchen".`, "Playback is unchanged.", "homepodctl play --dry-run")
 	if !strings.Contains(out, "- homepodctl play\n") || !strings.Contains(out, "- homepodctl status\n") {
 		t.Fatalf("saved playback defaults have no simple next step: %s", out)
+	}
+}
+
+func TestSetupDisplaysRoomListLikePlaybackPreview(t *testing.T) {
+	setupWorkflowEnvironment(t)
+	listAirPlayDevices = func(context.Context) ([]music.AirPlayDevice, error) {
+		return []music.AirPlayDevice{{Name: "Kitchen", Available: true}, {Name: "Den, West", Available: true}}, nil
+	}
+	out, recovered := captureStdoutAndRecover(t, func() {
+		cmdSetup(context.Background(), []string{"--strict", "--room", "Kitchen", "--room", "Den, West", "--playlist-id", "F"})
+	})
+	if recovered != nil {
+		t.Fatal(recovered)
+	}
+	requireSetupSummary(t, out, `Saved "Focus" for "Kitchen" and "Den, West".`)
+	if !strings.Contains(out, `defaults backend=airplay rooms=["Kitchen", "Den, West"] playlist_id="F"`) {
+		t.Fatalf("unexpected defaults line: %s", out)
 	}
 }
 
@@ -159,10 +177,11 @@ func TestSetupSkippingPlaylistPreservesSavedDefault(t *testing.T) {
 	}
 	before, _ := os.ReadFile(path)
 	setupWorkflowInput(t, "\n\n")
-	_, recovered := captureStdoutAndRecover(t, func() { cmdSetup(context.Background(), []string{"--choose"}) })
+	out, recovered := captureStdoutAndRecover(t, func() { cmdSetup(context.Background(), []string{"--choose"}) })
 	if recovered != nil {
 		t.Fatal(recovered)
 	}
+	requireSetupSummary(t, out, `Kept "Zebra" for "Kitchen".`, "homepodctl play --dry-run")
 	after, _ := os.ReadFile(path)
 	if string(before) != string(after) {
 		t.Fatal("skipping preferences changed saved default playlist")
@@ -259,4 +278,159 @@ func stringBool(value bool) string {
 		return "existing"
 	}
 	return "new"
+}
+
+func TestSetupReportsRoomDiscoveryAndOriginalMembership(t *testing.T) {
+	setupWorkflowEnvironment(t)
+	if err := native.SaveConfig(&native.Config{Defaults: native.DefaultsConfig{
+		Backend: "airplay", Rooms: []string{"Kitchen", "Living Room"},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	listAirPlayDevices = func(context.Context) ([]music.AirPlayDevice, error) {
+		return []music.AirPlayDevice{
+			{Name: "Kitchen"}, {Name: "Studio", Available: true}, {Name: "Studio"},
+			{Name: "Desk", Available: true},
+		}, nil
+	}
+	out, recovered := captureStdoutAndRecover(t, func() {
+		cmdSetup(context.Background(), []string{"--json", "--no-input", "--room", "Living Rom", "--room", "Kitchen", "--room", "Studio", "--room", "Desk"})
+	})
+	if recovered != nil {
+		t.Fatal(recovered)
+	}
+	var report struct {
+		Warnings  []string
+		OK        bool `json:"ok"`
+		Discovery struct {
+			Rooms any `json:"rooms"`
+		} `json:"discovery"`
+	}
+	if err := json.Unmarshal([]byte(out), &report); err != nil {
+		t.Fatal(err)
+	}
+	want := []any{
+		map[string]any{"name": "Living Rom", "state": "missing", "previouslySaved": false},
+		map[string]any{"name": "Kitchen", "state": "unavailable", "previouslySaved": true},
+		map[string]any{"name": "Studio", "state": "ambiguous", "previouslySaved": false},
+		map[string]any{"name": "Desk", "state": "available", "previouslySaved": false},
+	}
+	if !report.OK || !reflect.DeepEqual(report.Discovery.Rooms, want) {
+		t.Fatalf("want warning-only success and room checks in saved order, got %s", out)
+	}
+	warnings := strings.Join(report.Warnings, "\n")
+	for _, message := range []string{`Saved room "Living Rom"`, `Default room "Kitchen" is unavailable`, "repeat --room", "homepodctl devices", "setup --no-input --strict --room"} {
+		if !strings.Contains(warnings, message) {
+			t.Errorf("missing %q in %s", message, warnings)
+		}
+	}
+}
+
+func TestSetupPlaylistDiscovery(t *testing.T) {
+	for _, tc := range []struct {
+		name, id, state, title string
+		failed                 bool
+	}{
+		{name: "unset", state: "unset"},
+		{name: "found", id: "F", state: "found", title: "Focus"},
+		{name: "missing", id: "OLD", state: "missing"},
+		{name: "failed read", id: "F", state: "unchecked", failed: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			setupWorkflowEnvironment(t)
+			if tc.failed {
+				listUserPlaylists = func(context.Context, string, int) ([]music.UserPlaylist, error) {
+					return []music.UserPlaylist{{Name: "Partial", PersistentID: "F"}}, errors.New("access denied")
+				}
+			}
+			args := []string{"--json"}
+			if tc.id != "" {
+				args = append(args, "--playlist-id", tc.id)
+			}
+			out, recovered := captureStdoutAndRecover(t, func() { cmdSetup(context.Background(), args) })
+			if recovered != nil {
+				t.Fatal(recovered)
+			}
+			var report struct {
+				Discovery struct {
+					Rooms    []any
+					Playlist struct{ State, Name string }
+				}
+				Playlists []music.UserPlaylist
+				Warnings  []string
+			}
+			if err := json.Unmarshal([]byte(out), &report); err != nil {
+				t.Fatal(err)
+			}
+			got := report.Discovery
+			if tc.state == "missing" && !strings.Contains(strings.Join(report.Warnings, " "), "setup --no-input --strict --playlist-id") {
+				t.Errorf("missing strict recovery for an unknown playlist: %v", report.Warnings)
+			}
+			if got.Rooms == nil || len(got.Rooms) != 0 || got.Playlist.State != tc.state || got.Playlist.Name != tc.title || (tc.failed && len(report.Playlists) > 0) {
+				t.Fatalf("unexpected discovery or partial suggestions: %+v", report)
+			}
+		})
+	}
+}
+
+func requireSetupSummary(t *testing.T, out string, want ...string) {
+	t.Helper()
+	summary, _, ok := strings.Cut(out, "setup ok=")
+	if !ok {
+		t.Fatalf("missing diagnostics: %s", out)
+	}
+	for _, text := range want {
+		if !strings.Contains(summary, text) {
+			t.Errorf("missing %q before diagnostics in %q", text, summary)
+		}
+	}
+}
+
+func TestSetupSummarizesIncompleteDefaults(t *testing.T) {
+	for _, tc := range []struct {
+		name, input string
+		want        []string
+	}{
+		{"plain", "", []string{"No default rooms or playlist", "homepodctl setup --choose"}},
+		{"skip playlist", "1\n\n", []string{`Saved "Kitchen" as the default room.`, "No default playlist", "homepodctl play on its own", "homepodctl setup --choose"}},
+		{"skip rooms", "\nfocus\n1\n", []string{"Saved \"Focus\"", "No default rooms", "Music's current outputs", "homepodctl setup --choose"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			setupWorkflowEnvironment(t)
+			var args []string
+			if tc.input != "" {
+				args = []string{"--choose"}
+				setupWorkflowInput(t, tc.input)
+			}
+			out, recovered := captureStdoutAndRecover(t, func() { cmdSetup(context.Background(), args) })
+			if recovered != nil {
+				t.Fatal(recovered)
+			}
+			requireSetupSummary(t, out, tc.want...)
+			if strings.Contains(out, "homepodctl play --dry-run") {
+				t.Errorf("incomplete setup suggested the saved pair: %s", out)
+			}
+			hasSuggestions := strings.Contains(out, "2 playlist suggestions") && strings.Contains(out, "homepodctl playlists --query")
+			if hasSuggestions != (tc.name != "skip rooms") {
+				t.Errorf("unexpected suggestion label: %s", out)
+			}
+		})
+	}
+}
+
+func TestSetupDoesNotOfferRoomChooserWhenNothingIsSelectable(t *testing.T) {
+	setupWorkflowEnvironment(t)
+	listAirPlayDevices = func(context.Context) ([]music.AirPlayDevice, error) {
+		return []music.AirPlayDevice{{Name: "Kitchen"}, {Name: "Studio", Available: true}, {Name: "Studio"}}, nil
+	}
+	out, recovered := captureStdoutAndRecover(t, func() {
+		cmdSetup(context.Background(), []string{"--playlist-id", "F"})
+	})
+	if recovered != nil {
+		t.Fatal(recovered)
+	}
+	requireSetupSummary(t, out, "No available destination")
+	if strings.Contains(out, "To save rooms") || strings.Contains(out, "play --dry-run") {
+		t.Fatalf("no room can be selected: %s", out)
+	}
 }

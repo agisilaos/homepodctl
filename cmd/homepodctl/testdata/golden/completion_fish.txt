@@ -543,10 +543,10 @@ function _homepodctl_scan
             set legacy 0
             set literal 0
         case 'setup'
-            set options '--backend' '--choose' '--help' '--json' '--no-input' '--playlist-id' '--room' '-h'
+            set options '--backend' '--choose' '--help' '--json' '--no-input' '--playlist-id' '--room' '--strict' '-h'
             set value_flags '--backend' '--playlist-id' '--room'
             set position_flags
-            set boolean_flags '--choose' '--json' '--no-input'
+            set boolean_flags '--choose' '--json' '--no-input' '--strict'
             set terminal '--help' '-h'
             set children
             set positional ''
@@ -803,6 +803,7 @@ complete -c homepodctl -n '_homepodctl_wants \'inline:--no-input\'' -a '(_homepo
 complete -c homepodctl -n '_homepodctl_wants \'inline:--plain\'' -a '(_homepodctl_candidates \'--plain=true\' \'--plain=false\' | string split0)'
 complete -c homepodctl -n '_homepodctl_wants \'inline:--preset\'' -a '(_homepodctl_candidates \'--preset=morning\' \'--preset=focus\' \'--preset=winddown\' \'--preset=party\' \'--preset=reset\' | string split0)'
 complete -c homepodctl -n '_homepodctl_wants \'inline:--shuffle\'' -a '(_homepodctl_candidates \'--shuffle=true\' \'--shuffle=false\' | string split0)'
+complete -c homepodctl -n '_homepodctl_wants \'inline:--strict\'' -a '(_homepodctl_candidates \'--strict=true\' \'--strict=false\' | string split0)'
 complete -c homepodctl -n '_homepodctl_wants \'options:aliases\'' -a '(_homepodctl_candidates \'--help	Show help\' \'--json	Output JSON\' \'--plain	Plain output\' \'-h	Show help\' | string split0)'
 complete -c homepodctl -n '_homepodctl_wants \'options:automation init\'' -a '(_homepodctl_candidates \'--help	Show help\' \'--json	Output JSON\' \'--name	Routine name\' \'--preset	Preset name\' \'-h	Show help\' | string split0)'
 complete -c homepodctl -n '_homepodctl_wants \'options:automation plan\'' -a '(_homepodctl_candidates \'--file	Input file\' \'--help	Show help\' \'--json	Output JSON\' \'-f	Input file\' \'-h	Show help\' | string split0)'
@@ -839,7 +840,7 @@ complete -c homepodctl -n '_homepodctl_wants \'options:prev\'' -a '(_homepodctl_
 complete -c homepodctl -n '_homepodctl_wants \'options:root\'' -a '(_homepodctl_candidates \'--help	Show help\' \'--quiet	Suppress non-essential success output\' \'--verbose	Verbose diagnostics\' \'--version	Show version\' \'-h	Show help\' \'-q	Suppress non-essential success output\' \'-v	Verbose diagnostics\' | string split0)'
 complete -c homepodctl -n '_homepodctl_wants \'options:run\'' -a '(_homepodctl_candidates \'--dry-run	Preview without side effects\' \'--help	Show help\' \'--json	Output JSON\' \'--plain	Plain output\' \'-h	Show help\' | string split0)'
 complete -c homepodctl -n '_homepodctl_wants \'options:schema\'' -a '(_homepodctl_candidates \'--help	Show help\' \'--json	Output JSON\' \'-h	Show help\' | string split0)'
-complete -c homepodctl -n '_homepodctl_wants \'options:setup\'' -a '(_homepodctl_candidates \'--backend	Playback backend\' \'--choose	Choose interactively\' \'--help	Show help\' \'--json	Output JSON\' \'--no-input	Non-interactive mode\' \'--playlist-id	Playlist ID\' \'--room	Room name\' \'-h	Show help\' | string split0)'
+complete -c homepodctl -n '_homepodctl_wants \'options:setup\'' -a '(_homepodctl_candidates \'--backend	Playback backend\' \'--choose	Choose interactively\' \'--help	Show help\' \'--json	Output JSON\' \'--no-input	Non-interactive mode\' \'--playlist-id	Playlist ID\' \'--room	Room name\' \'--strict	Check supplied AirPlay defaults before saving\' \'-h	Show help\' | string split0)'
 complete -c homepodctl -n '_homepodctl_wants \'options:status\'' -a '(_homepodctl_candidates \'--help	Show help\' \'--json	Output JSON\' \'--plain	Plain output\' \'--watch	Poll interval\' \'-h	Show help\' | string split0)'
 complete -c homepodctl -n '_homepodctl_wants \'options:stop\'' -a '(_homepodctl_candidates \'--help	Show help\' \'--json	Output JSON\' \'--plain	Plain output\' \'-h	Show help\' | string split0)'
 complete -c homepodctl -n '_homepodctl_wants \'options:tui\'' -a '(_homepodctl_candidates \'--help	Show help\' \'--refresh	TUI refresh interval\' \'-h	Show help\' | string split0)'

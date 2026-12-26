@@ -57,7 +57,8 @@ var completionDescriptions = map[string]string{
 	"--refresh":         "TUI refresh interval",
 	"--include-network": "Include network address", "--file": "Input file", "-f": "Input file",
 	"--no-input": "Non-interactive mode", "--preset": "Preset name", "--name": "Routine name",
-	"--path": "Completion installation path",
+	"--path":   "Completion installation path",
+	"--strict": "Check supplied AirPlay defaults before saving",
 }
 
 func sortedKeys[V any](m map[string]V) []string {

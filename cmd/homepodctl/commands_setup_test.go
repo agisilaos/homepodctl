@@ -33,13 +33,15 @@ func TestParseSetupOptionsPreservesAcceptedInputs(t *testing.T) {
 		{"last boolean", []string{"--json=invalid", "--json=false", "--no-input=0"}, setupOptions{}},
 		{"choose", []string{"--choose", "--no-input=false"}, setupOptions{choose: true}},
 		{"choose false", []string{"--choose=false", "--json"}, setupOptions{jsonOut: true}},
+		{"strict", []string{"--strict", "--room", "Kitchen"}, setupOptions{strict: true, rooms: []string{"Kitchen"}}},
+		{"strict off", []string{"--strict=false"}, setupOptions{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := parseSetupOptions(tc.args)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got.backend != tc.want.backend || got.playlistID != tc.want.playlistID || got.jsonOut != tc.want.jsonOut || got.choose != tc.want.choose || got.noInput != tc.want.noInput || !slices.Equal(got.rooms, tc.want.rooms) {
+			if got.backend != tc.want.backend || got.playlistID != tc.want.playlistID || got.jsonOut != tc.want.jsonOut || got.choose != tc.want.choose || got.noInput != tc.want.noInput || got.strict != tc.want.strict || !slices.Equal(got.rooms, tc.want.rooms) {
 				t.Errorf("options=%#v, want %#v", got, tc.want)
 			}
 		})
@@ -59,10 +61,14 @@ func TestSetupRejectsInvalidInputBeforeConfigAccess(t *testing.T) {
 		{"json", []string{"--json=invalid"}, "invalid --json"},
 		{"no-input", []string{"--no-input=invalid"}, "invalid --no-input"},
 		{"choose invalid", []string{"--choose=invalid"}, "invalid --choose"},
+		{"strict invalid", []string{"--strict=invalid"}, "invalid --strict"},
+		{"strict empty", []string{"--strict", "--no-input"}, "requires --room or --playlist-id"},
+		{"strict choose", []string{"--strict", "--choose", "--room", "Kitchen"}, "cannot be combined"},
+		{"strict native", []string{"--strict", "--backend", "native", "--room", "Kitchen"}, "supports AirPlay only"},
 		{"choose no-input", []string{"--choose", "--no-input"}, "cannot be combined"},
 		{"choose JSON", []string{"--choose", "--json"}, "cannot be combined"},
 		{"choose native", []string{"--choose", "--backend", "native"}, "supports AirPlay only"},
-		{"choose redirected", []string{"--choose"}, "requires interactive stdin"},
+		{"choose redirected", []string{"--choose"}, "requires interactive stdin. For scripts, use homepodctl setup --no-input --room <name> --playlist-id <id>. Repeat --room"},
 		{"blank playlist ID", []string{"--playlist-id", " \t "}, "--playlist-id must be non-empty"},
 		{"empty playlist ID", []string{"--playlist-id", ""}, "--playlist-id must be non-empty"},
 		{"empty room", []string{"--room", ""}, "defaults.rooms[0] must be non-empty"},

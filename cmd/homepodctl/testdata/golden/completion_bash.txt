@@ -326,10 +326,10 @@ _homepodctl_context() {
       children=()
       positional='' start=0 repeat=0 stop=0 legacy=0 literal=0 ;;
     'setup')
-      options=('--backend' '--choose' '--help' '--json' '--no-input' '--playlist-id' '--room' '-h')
+      options=('--backend' '--choose' '--help' '--json' '--no-input' '--playlist-id' '--room' '--strict' '-h')
       value_flags=('--backend' '--playlist-id' '--room')
       position_flags=()
-      boolean_flags=('--choose' '--json' '--no-input')
+      boolean_flags=('--choose' '--json' '--no-input' '--strict')
       terminal=('--help' '-h')
       children=()
       positional='' start=0 repeat=0 stop=0 legacy=0 literal=0 ;;
@@ -508,6 +508,7 @@ _homepodctl_values() {
     'inline:--preset') candidates=('--preset=morning' '--preset=focus' '--preset=winddown' '--preset=party' '--preset=reset'); descriptions=() ;;
     'inline:--room') candidates=(); descriptions=() ;;
     'inline:--shuffle') candidates=('--shuffle=true' '--shuffle=false'); descriptions=() ;;
+    'inline:--strict') candidates=('--strict=true' '--strict=false'); descriptions=() ;;
     'options:aliases') candidates=('--help' '--json' '--plain' '-h'); descriptions=('Show help' 'Output JSON' 'Plain output' 'Show help') ;;
     'options:automation') candidates=(); descriptions=() ;;
     'options:automation init') candidates=('--help' '--json' '--name' '--preset' '-h'); descriptions=('Show help' 'Output JSON' 'Routine name' 'Preset name' 'Show help') ;;
@@ -547,7 +548,7 @@ _homepodctl_values() {
     'options:root') candidates=('--help' '--quiet' '--verbose' '--version' '-h' '-q' '-v'); descriptions=('Show help' 'Suppress non-essential success output' 'Verbose diagnostics' 'Show version' 'Show help' 'Suppress non-essential success output' 'Verbose diagnostics') ;;
     'options:run') candidates=('--dry-run' '--help' '--json' '--plain' '-h'); descriptions=('Preview without side effects' 'Show help' 'Output JSON' 'Plain output' 'Show help') ;;
     'options:schema') candidates=('--help' '--json' '-h'); descriptions=('Show help' 'Output JSON' 'Show help') ;;
-    'options:setup') candidates=('--backend' '--choose' '--help' '--json' '--no-input' '--playlist-id' '--room' '-h'); descriptions=('Playback backend' 'Choose interactively' 'Show help' 'Output JSON' 'Non-interactive mode' 'Playlist ID' 'Room name' 'Show help') ;;
+    'options:setup') candidates=('--backend' '--choose' '--help' '--json' '--no-input' '--playlist-id' '--room' '--strict' '-h'); descriptions=('Playback backend' 'Choose interactively' 'Show help' 'Output JSON' 'Non-interactive mode' 'Playlist ID' 'Room name' 'Check supplied AirPlay defaults before saving' 'Show help') ;;
     'options:status') candidates=('--help' '--json' '--plain' '--watch' '-h'); descriptions=('Show help' 'Output JSON' 'Plain output' 'Poll interval' 'Show help') ;;
     'options:stop') candidates=('--help' '--json' '--plain' '-h'); descriptions=('Show help' 'Output JSON' 'Plain output' 'Show help') ;;
     'options:tui') candidates=('--help' '--refresh' '-h'); descriptions=('Show help' 'TUI refresh interval' 'Show help') ;;

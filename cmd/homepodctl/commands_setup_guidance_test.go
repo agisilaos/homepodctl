@@ -13,6 +13,13 @@ import (
 	"github.com/agisilaos/homepodctl/internal/native"
 )
 
+// The guidance cases start from existing, unchanged preferences.
+func setupGuidance(cfg *native.Config, devices []music.AirPlayDevice, playlists []music.UserPlaylist, devicesOK, playlistsOK bool) ([]string, []string) {
+	res := setupResult{Defaults: cfg.Defaults, Devices: devices}
+	res.addGuidance(cfg.Defaults, playlists, devicesOK, playlistsOK)
+	return res.Next, res.Warnings
+}
+
 func TestSetupPlaylistSuggestionsAreStableAndBounded(t *testing.T) {
 	playlists := []music.UserPlaylist{
 		{Name: "Zulu", PersistentID: "z"},

@@ -106,6 +106,18 @@ func writeActionOutput(action string, jsonOut bool, plainOut bool, out actionRes
 	}
 }
 
+func formatRoomList(rooms []string) string {
+	return "[" + strings.Join(quotedRoomNames(rooms), ", ") + "]"
+}
+
+func quotedRoomNames(names []string) []string {
+	quoted := make([]string, len(names))
+	for i, name := range names {
+		quoted[i] = strconv.Quote(name)
+	}
+	return quoted
+}
+
 type parsedArgs struct {
 	kv map[string][]string
 }

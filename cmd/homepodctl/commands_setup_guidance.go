@@ -36,148 +36,148 @@ func setupPlaylistSuggestions(playlists []music.UserPlaylist) []music.UserPlayli
 	return valid
 }
 
-func setupGuidance(cfg *native.Config, devices []music.AirPlayDevice, playlists []music.UserPlaylist, discoveryOK, playlistDiscoveryOK bool) (next []string, warnings []string) {
-	next = []string{"homepodctl status"}
-	nativeBackend := cfg.Defaults.Backend == "native"
+// Use the same discovery snapshot for the JSON report, warnings and commands.
+// An undiscovered default can be intentional, so warnings never undo a save.
+func (r *setupResult) addGuidance(previous native.DefaultsConfig, library []music.UserPlaylist, devicesOK, playlistsOK bool) {
+	r.Next = []string{"homepodctl status"}
+	states := setupRoomStates(r.Devices)
+	rooms := checkSetupRooms(r.Defaults.Rooms, previous.Rooms, states, devicesOK)
+	nativeBackend := r.Defaults.Backend == "native"
 	if nativeBackend {
-		next = append(next, "homepodctl help config", "homepodctl config validate")
-		warnings = append(warnings, "Native playback requires a Shortcut mapping for each room and exact playlist name. Configure native.playlists as described in the README's Native backend section before playing.")
+		r.Next = append(r.Next, "homepodctl help config", "homepodctl config validate")
+		r.Warnings = append(r.Warnings, "Native playback requires a Shortcut mapping for each room and exact playlist name. Configure native.playlists as described in the README's Native backend section before playing.")
+	} else {
+		r.Discovery = &setupDiscovery{Rooms: rooms}
+		r.Discovery.Playlist, r.Playlists = checkSetupPlaylist(r.Defaults.PlaylistID, library, playlistsOK)
+		if warning := r.playlistWarning(previous.PlaylistID); warning != "" {
+			r.Warnings = append(r.Warnings, warning)
+		}
 	}
-	defaultPlaylistReady := cfg.Defaults.PlaylistID == ""
-	if !nativeBackend && cfg.Defaults.PlaylistID != "" {
-		if playlistDiscoveryOK {
-			for _, playlist := range playlists {
-				if playlist.PersistentID == cfg.Defaults.PlaylistID {
-					defaultPlaylistReady = true
-					break
-				}
+
+	roomsReady := devicesOK
+	if !devicesOK {
+		r.Next = append(r.Next, "homepodctl devices", "homepodctl doctor --json")
+	} else {
+		for _, room := range rooms {
+			if warning := room.warning(); warning != "" {
+				roomsReady = false
+				r.Warnings = append(r.Warnings, warning)
 			}
-			if !defaultPlaylistReady {
-				warnings = append(warnings, fmt.Sprintf("Default playlist ID %q was not found in the library; its saved preference is preserved. List playlists or rerun setup --choose to select another playlist.", cfg.Defaults.PlaylistID))
-			}
+		}
+	}
+	if devicesOK && !roomsReady {
+		r.Next = append(r.Next, "homepodctl devices")
+		if nativeBackend {
+			r.Warnings = append(r.Warnings, "Update default rooms with homepodctl setup --backend native --room <name>.")
 		} else {
-			warnings = append(warnings, fmt.Sprintf("Could not verify default playlist ID %q because playlist discovery failed; its saved preference is preserved. List playlists and rerun setup --choose after restoring library access.", cfg.Defaults.PlaylistID))
+			r.Next = append(r.Next, "homepodctl setup --choose")
+			r.Warnings = append(r.Warnings, "Check names with homepodctl devices. Run homepodctl setup --choose. For scripts, use homepodctl setup --no-input --strict --room <name> and repeat --room for every room to keep.")
+		}
+	}
+	if nativeBackend {
+		return
+	}
+
+	// A suggested destination is explicit in the example, never a saved room.
+	if devicesOK && len(rooms) == 0 {
+		r.suggestedRoom = suggestedSetupRoom(r.Devices, states)
+		if r.suggestedRoom != "" {
+			r.Next = append(r.Next, "homepodctl setup --room="+shellArrayLiteral([]string{r.suggestedRoom}))
+		} else {
+			roomsReady = false
+			r.Warnings = append(r.Warnings, "No available destination with a unique name was discovered. Check device availability and give destinations distinct names before selecting default rooms.")
+			r.Next = append(r.Next, "homepodctl devices", "homepodctl doctor --json")
 		}
 	}
 
-	if !discoveryOK {
-		next = append(next, "homepodctl devices", "homepodctl doctor --json")
-		if !nativeBackend && (!playlistDiscoveryOK || !defaultPlaylistReady || len(setupPlaylistSuggestions(playlists)) == 0) {
-			next = append(next, "homepodctl playlists")
+	if len(r.Playlists) == 0 || r.Discovery.Playlist.State == "missing" {
+		r.Next = append(r.Next, "homepodctl playlists")
+		if r.Defaults.PlaylistID != "" && !slices.Contains(r.Next, "homepodctl setup --choose") {
+			r.Next = append(r.Next, "homepodctl setup --choose")
 		}
-		if !nativeBackend && !defaultPlaylistReady {
-			next = append(next, "homepodctl setup --choose")
-		}
-		return next, warnings
+		return
 	}
+	if !roomsReady {
+		return
+	}
+	suffix := ""
+	if r.suggestedRoom != "" {
+		suffix = " --room=" + shellArrayLiteral([]string{r.suggestedRoom})
+	}
+	if r.Discovery.Playlist.State == "found" {
+		r.Next = append([]string{"homepodctl play" + suffix}, r.Next...)
+		return
+	}
+	for _, playlist := range r.Playlists {
+		r.Next = append(r.Next, "homepodctl play --backend airplay --playlist-id="+shellArrayLiteral([]string{playlist.PersistentID})+suffix)
+	}
+}
 
-	roomCounts := make(map[string]int)
-	available := make(map[string]bool)
-	destinationRank := make(map[string]int)
+func (room setupRoom) warning() string {
+	var issue string
+	switch room.State {
+	case "missing":
+		issue = "was not discovered."
+	case "ambiguous":
+		issue = "matches multiple devices. Give the devices distinct names."
+	case "unavailable":
+		issue = "is unavailable."
+	default:
+		return ""
+	}
+	if room.PreviouslySaved {
+		return fmt.Sprintf("Default room %q %s Kept the saved preference.", room.Name, issue)
+	}
+	return fmt.Sprintf("Saved room %q, but it %s", room.Name, issue)
+}
+
+func (r setupResult) playlistWarning(previous string) string {
+	id := r.Defaults.PlaylistID
+	switch r.Discovery.Playlist.State {
+	case "missing":
+		recovery := "Run homepodctl playlists, then use homepodctl setup --choose or homepodctl setup --no-input --strict --playlist-id <id>."
+		if id == previous {
+			return fmt.Sprintf("Default playlist ID %q was not found in the library. Kept the saved preference. %s", id, recovery)
+		}
+		return fmt.Sprintf("Saved playlist ID %q, but it was not found in the library. %s", id, recovery)
+	case "unchecked":
+		return fmt.Sprintf("Could not verify default playlist ID %q because playlist discovery failed. Run homepodctl setup after restoring library access.", id)
+	default:
+		return ""
+	}
+}
+
+func suggestedSetupRoom(devices []music.AirPlayDevice, states map[string]string) string {
+	// Prefer a HomePod, then other outputs, then the Mac.
+	rank := make(map[string]int)
+	var candidates []string
 	for _, device := range devices {
-		roomCounts[device.Name]++
-		available[device.Name] = device.Available
+		if states[device.Name] != "available" || strings.TrimSpace(device.Name) == "" {
+			continue
+		}
+		candidates = append(candidates, device.Name)
 		kind := strings.ToLower(strings.TrimSpace(device.Kind))
 		switch {
 		case strings.Contains(kind, "homepod"):
-			destinationRank[device.Name] = 0
+			rank[device.Name] = 0
 		case kind == "computer":
-			destinationRank[device.Name] = 2
+			rank[device.Name] = 2
 		default:
-			destinationRank[device.Name] = 1
+			rank[device.Name] = 1
 		}
 	}
-	roomsReady := true
-	roomRecovery := "Check devices or rerun setup --choose to select available destinations."
-	if nativeBackend {
-		roomRecovery = "Check devices and update default rooms with setup --backend native --room <name>."
+	if len(candidates) == 0 {
+		return ""
 	}
-	for _, room := range cfg.Defaults.Rooms {
-		switch {
-		case roomCounts[room] == 0:
-			warnings = append(warnings, fmt.Sprintf("Default room %q was not discovered; its saved preference is preserved. %s", room, roomRecovery))
-			roomsReady = false
-		case roomCounts[room] > 1:
-			warnings = append(warnings, fmt.Sprintf("Default room %q matches multiple devices; its saved preference is preserved. Rename the devices to distinct names before using this destination.", room))
-			roomsReady = false
-		case !available[room]:
-			warnings = append(warnings, fmt.Sprintf("Default room %q is unavailable; its saved preference is preserved. %s", room, roomRecovery))
-			roomsReady = false
+	sort.Slice(candidates, func(i, j int) bool {
+		a, b := candidates[i], candidates[j]
+		if rank[a] != rank[b] {
+			return rank[a] < rank[b]
 		}
-	}
-	if !roomsReady {
-		next = append(next, "homepodctl devices")
-		if !nativeBackend {
-			next = append(next, "homepodctl setup --choose")
+		if strings.ToLower(a) != strings.ToLower(b) {
+			return strings.ToLower(a) < strings.ToLower(b)
 		}
-	}
-	if nativeBackend {
-		return next, warnings
-	}
-
-	// With no saved defaults, name an available destination explicitly so the
-	// playback command also works before the suggested setup command is run.
-	playRoom := ""
-	if len(cfg.Defaults.Rooms) == 0 {
-		var candidates []string
-		for name, count := range roomCounts {
-			if count == 1 && available[name] && strings.TrimSpace(name) != "" {
-				candidates = append(candidates, name)
-			}
-		}
-		sort.Slice(candidates, func(i, j int) bool {
-			// Prefer HomePods for an onboarding example, with other outputs as fallback.
-			// This only ranks suggestions; it never saves a default room.
-			if destinationRank[candidates[i]] != destinationRank[candidates[j]] {
-				return destinationRank[candidates[i]] < destinationRank[candidates[j]]
-			}
-			left, right := strings.ToLower(candidates[i]), strings.ToLower(candidates[j])
-			if left != right {
-				return left < right
-			}
-			return candidates[i] < candidates[j]
-		})
-		if len(candidates) > 0 {
-			playRoom = candidates[0]
-			next = append(next, "homepodctl setup --room="+shellArrayLiteral([]string{playRoom}))
-		} else {
-			roomsReady = false
-			warnings = append(warnings, "No available destination with a unique name was discovered. Check device availability and give destinations distinct names before selecting default rooms.")
-			next = append(next, "homepodctl devices", "homepodctl doctor --json")
-		}
-	}
-
-	if !playlistDiscoveryOK || !defaultPlaylistReady {
-		next = append(next, "homepodctl playlists")
-		if cfg.Defaults.PlaylistID != "" && !slices.Contains(next, "homepodctl setup --choose") {
-			next = append(next, "homepodctl setup --choose")
-		}
-		return next, warnings
-	}
-	if cfg.Defaults.PlaylistID != "" {
-		if roomsReady {
-			command := "homepodctl play"
-			if playRoom != "" {
-				command += " --room=" + shellArrayLiteral([]string{playRoom})
-			}
-			next = append([]string{command}, next...)
-		}
-		return next, warnings
-	}
-
-	suggestions := setupPlaylistSuggestions(playlists)
-	if len(suggestions) == 0 {
-		next = append(next, "homepodctl playlists")
-		return next, warnings
-	}
-	if roomsReady {
-		for _, playlist := range suggestions {
-			command := "homepodctl play --backend airplay --playlist-id=" + shellArrayLiteral([]string{playlist.PersistentID})
-			if playRoom != "" {
-				command += " --room=" + shellArrayLiteral([]string{playRoom})
-			}
-			next = append(next, command)
-		}
-	}
-	return next, warnings
+		return a < b
+	})
+	return candidates[0]
 }
