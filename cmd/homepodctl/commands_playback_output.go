@@ -11,6 +11,7 @@ import (
 
 	"github.com/agisilaos/homepodctl/internal/music"
 	"github.com/agisilaos/homepodctl/internal/native"
+	"github.com/charmbracelet/x/term"
 )
 
 func printNowPlaying(np music.NowPlaying) {
@@ -79,30 +80,30 @@ func choosePlaylist(matches []music.UserPlaylist, allowPrompt bool) (music.UserP
 	if !allowPrompt {
 		return music.UserPlaylist{}, usageErrf("multiple playlists match; non-interactive mode cannot prompt (use --playlist-id or remove --no-input)")
 	}
-	if !isInteractiveStdin() {
+	if !term.IsTerminal(os.Stdin.Fd()) {
 		return music.UserPlaylist{}, usageErrf("multiple playlists match; --choose requires interactive stdin (use --playlist-id or omit --choose)")
 	}
-	fmt.Fprintln(os.Stderr, "Multiple playlists match. Choose one:")
+	return promptPlaylist(matches, os.Stdin, os.Stderr)
+}
+
+func promptPlaylist(matches []music.UserPlaylist, in io.Reader, out io.Writer) (music.UserPlaylist, error) {
+	var menu strings.Builder
+	fmt.Fprintln(&menu, "Multiple playlists match. Choose one:")
 	for i, p := range matches {
-		fmt.Fprintf(os.Stderr, "  %d) %s\t%s\n", i+1, p.PersistentID, p.Name)
+		fmt.Fprintf(&menu, "  %d) %s\t%s\n", i+1, tuiText(p.PersistentID), tuiText(p.Name))
 	}
-	fmt.Fprint(os.Stderr, "Enter number: ")
+	menu.WriteString("Enter number: ")
+	if _, err := io.WriteString(strictOutput{out}, menu.String()); err != nil {
+		return music.UserPlaylist{}, fmt.Errorf("display playlist choices: %w", err)
+	}
 	var n int
-	if _, err := fmt.Fscan(os.Stdin, &n); err != nil {
+	if _, err := fmt.Fscan(in, &n); err != nil {
 		return music.UserPlaylist{}, fmt.Errorf("read selection: %w", err)
 	}
 	if n < 1 || n > len(matches) {
 		return music.UserPlaylist{}, fmt.Errorf("invalid selection %d", n)
 	}
 	return matches[n-1], nil
-}
-
-func isInteractiveStdin() bool {
-	info, err := os.Stdin.Stat()
-	if err != nil {
-		return false
-	}
-	return (info.Mode() & os.ModeCharDevice) != 0
 }
 
 func printDevicesTable(w io.Writer, devs []music.AirPlayDevice, plain bool) error {

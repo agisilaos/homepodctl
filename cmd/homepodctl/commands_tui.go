@@ -7,6 +7,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/term"
 )
 
 const (
@@ -26,9 +27,7 @@ type tuiOptions struct {
 
 var (
 	tuiTerminalAvailable = func() bool {
-		stdin, stdinErr := os.Stdin.Stat()
-		stdout, stdoutErr := os.Stdout.Stat()
-		return stdinErr == nil && stdoutErr == nil && stdin.Mode()&os.ModeCharDevice != 0 && stdout.Mode()&os.ModeCharDevice != 0
+		return term.IsTerminal(os.Stdin.Fd()) && term.IsTerminal(os.Stdout.Fd())
 	}
 	runTUIProgram = runTUI
 )

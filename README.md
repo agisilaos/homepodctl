@@ -219,6 +219,10 @@ query picks the best match; to choose among multiple matches interactively:
 homepodctl play 'YOUR_SEARCH_TEXT' --choose
 ```
 
+With multiple matches, `play --choose` requires a terminal on stdin. The menu
+goes to stderr. If writing the menu fails, the command stops before reading
+a choice. For scripts, pass `--playlist-id` to select a specific playlist.
+
 See status (playback + outputs/route + backend connectivity/auth).
 Use `homepodctl status --help` for output fields and watch behavior:
 
