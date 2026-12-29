@@ -85,3 +85,21 @@ func TestAutomationWaitsShareExecutionDeadline(t *testing.T) {
 		}
 	})
 }
+
+func TestWaitTimeoutBoundsInFlightRead(t *testing.T) {
+	oldNow := playbackApp.nowPlayingFn
+	t.Cleanup(func() { playbackApp.nowPlayingFn = oldNow })
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+		defer cancel()
+		playbackApp.nowPlayingFn = func(ctx context.Context) (music.NowPlaying, error) {
+			<-ctx.Done()
+			return music.NowPlaying{}, ctx.Err()
+		}
+		start := time.Now()
+		err := (automationWait{State: "playing", timeout: time.Second}).execute(ctx, nil)
+		if err == nil || err.Error() != "wait timeout after 1s for state=playing" || time.Since(start) != time.Second {
+			t.Fatalf("after %v: %v", time.Since(start), err)
+		}
+	})
+}

@@ -142,27 +142,27 @@ func (st automationVolumeSet) execute(ctx context.Context, cfg *native.Config) e
 }
 
 func (st automationWait) execute(ctx context.Context, _ *native.Config) error {
-	deadline := time.Now().Add(st.timeout)
-	want := st.State
+	timeout := fmt.Errorf("wait timeout after %s for state=%s", st.timeout, st.State)
+	ctx, cancel := context.WithTimeoutCause(ctx, st.timeout, timeout)
+	defer cancel()
 	for {
-		if err := ctx.Err(); err != nil {
+		if err := context.Cause(ctx); err != nil {
 			return err
 		}
 		np, err := playbackApp.NowPlaying(ctx)
+		if cause := context.Cause(ctx); cause != nil {
+			return cause
+		}
 		if err != nil {
 			return err
 		}
-		if strings.ToLower(strings.TrimSpace(np.PlayerState)) == want {
+		if strings.ToLower(strings.TrimSpace(np.PlayerState)) == st.State {
 			return nil
-		}
-		remaining := time.Until(deadline)
-		if remaining <= 0 {
-			return fmt.Errorf("wait timeout after %s for state=%s", st.timeout.String(), want)
 		}
 		select {
 		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(min(time.Second, remaining)):
+			return context.Cause(ctx)
+		case <-time.After(time.Second):
 		}
 	}
 }

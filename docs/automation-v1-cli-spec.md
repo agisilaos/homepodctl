@@ -132,7 +132,7 @@ steps:
   - optional: `rooms` (each name must be nonblank, fallback rules apply for an empty or omitted list)
 - `wait`: wait for player state.
   - required: `state` (`playing|paused|stopped`)
-  - required: `timeout` (`1s` to `10m`)
+  - required: `timeout` (`1s` to `10m`, including in-flight Music reads)
 - `transport`:
   - required: `action`
   - allowed action in v1: `stop`

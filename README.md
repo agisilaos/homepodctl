@@ -755,7 +755,7 @@ Each `out.set` step requires its own nonempty list of rooms. A `volume.set` step
 without rooms uses file defaults, then config defaults. If both are empty,
 AirPlay infers selected outputs and native volume fails for lack of rooms.
 Execution has a 15-minute limit. Each non-wait step has a 30-second timeout.
-Wait steps stop polling on cancellation and shorten the final delay to the remaining wait time.
+Each wait timeout covers polling delays and in-flight Music reads. Cancellation stops both.
 
 Inspect the [preset templates](docs/automation/presets/) before running them.
 
