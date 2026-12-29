@@ -47,6 +47,14 @@ func TestBlankPinnedIDCannotFallThroughToPlayback(t *testing.T) {
 		Defaults: native.DefaultsConfig{Backend: "airplay", Rooms: []string{"Office"}},
 		Aliases:  map[string]native.Alias{"mix": {Playlist: "Focus", PlaylistID: "   "}},
 	}
+	data := captureStdout(t, func() { cmdAliases(cfg, []string{"--json"}) })
+	var rows []struct {
+		InvalidPlaylistID bool `json:"invalidPlaylistId"`
+		Target            string
+	}
+	if err := json.Unmarshal([]byte(data), &rows); err != nil || len(rows) != 1 || !rows[0].InvalidPlaylistID || rows[0].Target != "Focus" {
+		t.Errorf("missing invalid pin marker: %s (%v)", data, err)
+	}
 	if table := captureStdout(t, func() { cmdAliases(cfg, nil) }); !strings.Contains(table, "invalid playlistId") {
 		t.Errorf("table = %q", table)
 	}
@@ -67,6 +75,9 @@ func TestAliasListPreservesLabelAndShowsEffectiveTarget(t *testing.T) {
 	} {
 		cfg := &native.Config{Defaults: native.DefaultsConfig{Backend: tc.backend}, Aliases: map[string]native.Alias{"mix": {Playlist: "Label", PlaylistID: " PIN ", Shortcut: tc.shortcut}}}
 		data := captureStdout(t, func() { cmdAliases(cfg, []string{"--json"}) })
+		if strings.Contains(data, "invalidPlaylistId") {
+			t.Errorf("unexpected invalid pin marker: %s", data)
+		}
 		var rows []struct{ Target, PlaylistID string }
 		if err := json.Unmarshal([]byte(data), &rows); err != nil || len(rows) != 1 || rows[0].Target != tc.target || rows[0].PlaylistID != tc.id {
 			t.Errorf("%s: %s (%v)", tc.backend, data, err)

@@ -125,7 +125,7 @@ type aliasRow struct {
 	Rooms             []string `json:"rooms"`
 	Target            string   `json:"target"`
 	PlaylistID        string   `json:"playlistId,omitempty"`
-	invalidPlaylistID bool
+	InvalidPlaylistID bool     `json:"invalidPlaylistId,omitempty"`
 }
 
 func buildAliasRows(cfg *native.Config) []aliasRow {
@@ -153,7 +153,7 @@ func buildAliasRows(cfg *native.Config) []aliasRow {
 			Rooms:             append([]string(nil), rooms...),
 			Target:            target,
 			PlaylistID:        id,
-			invalidPlaylistID: err != nil,
+			InvalidPlaylistID: err != nil,
 		})
 	}
 	return rows
@@ -168,7 +168,7 @@ func printAliasesTable(w io.Writer, rows []aliasRow, plain bool) error {
 	}
 	for _, row := range rows {
 		target := row.Target
-		if !plain && row.invalidPlaylistID {
+		if !plain && row.InvalidPlaylistID {
 			target = "(invalid playlistId)"
 		} else if !plain && row.PlaylistID != "" {
 			target = row.PlaylistID

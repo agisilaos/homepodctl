@@ -477,7 +477,8 @@ over a search query. It trims surrounding spaces from the ID and rejects
 whitespace-only IDs even in previews. Native aliases prefer the exact
 playlist name over an ID.
 The human table shows the effective target. JSON keeps the original `target`
-label and adds `playlistId` when the ID takes priority. Plain output keeps the label.
+label and adds `playlistId` when the ID takes priority. A whitespace-only
+AirPlay pin sets `invalidPlaylistId` to true. Plain output keeps the label.
 
 After an AirPlay query, `run --json` includes the query and the playlist ID actually
 used. Native ID-only aliases include the ID in previews and the resolved name

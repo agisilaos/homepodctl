@@ -58,7 +58,7 @@ func TestSchemasDescribeReceipts(t *testing.T) {
 		"aliases": {
 			buildAliasRows(&native.Config{
 				Defaults: native.DefaultsConfig{Rooms: []string{"Office"}, Backend: "airplay"},
-				Aliases:  map[string]native.Alias{"mix": {PlaylistID: "A"}},
+				Aliases:  map[string]native.Alias{"mix": {PlaylistID: "A"}, "invalid": {Playlist: "Focus", PlaylistID: " "}},
 			}),
 			buildAliasRows(&native.Config{Aliases: map[string]native.Alias{"wake": {Shortcut: "Wake"}}}),
 		},

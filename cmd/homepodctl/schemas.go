@@ -67,6 +67,7 @@ func outputSchemas() map[string]shape {
 		"playlists": arraySchema(playlist),
 		"aliases": arraySchema(objectSchema("name backend rooms target", shape{
 			"name": text, "backend": text, "rooms": nullableArray(text), "target": text, "playlistId": text,
+			"invalidPlaylistId": shape{"type": "boolean", "description": "A whitespace-only AirPlay pin prevents execution even if a playlist query is present."},
 		})),
 		"status-result": objectSchema("ok player connection", shape{
 			"ok": boolean, "player": text, "route": names, "volume": integer,

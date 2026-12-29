@@ -11,8 +11,10 @@ edits, and validation stay with callers; saving does not normalize values.
 - JSON keeps its existing schema, two-space indentation, and no trailing newline.
 - New files use `0600`; existing modes are unchanged. Permission hardening
   is a separate change.
-- `InitConfig` treats any successful file stat as an existing config and
-  returns without parsing or overwriting it, even when the JSON is invalid.
+- `InitConfig` delegates to `EnsureConfig`, which also reports whether it
+  created a file. Existing regular files remain untouched even when the JSON
+  is invalid. Directories, other nonregular paths and inspection failures
+  other than a missing file return a `ConfigError` before writing.
 - Nil input returns an encode `ConfigError` before filesystem changes,
   preventing accidental replacement of a config with JSON `null`.
 - Setup and `config set` persistence failures use exit code 3 / `CONFIG_ERROR`,
