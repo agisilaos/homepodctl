@@ -45,6 +45,28 @@ func BenchmarkOfflineArguments(b *testing.B) {
 	})
 }
 
+// Exercise ownership checks when the quick scan finds a possible flag.
+func BenchmarkOfflineFlagValues(b *testing.B) {
+	for _, tc := range []struct {
+		name       string
+		args       []string
+		help, json bool
+	}{
+		{"literal_tail", []string{"config", "set", "defaults.rooms", "Office", "--", "--help", "--json"}, false, false},
+		{"room_value", []string{"play", "--playlist", "Mix", "--room", "--json"}, false, false},
+		{"help_after_value", []string{"play", "--playlist", "--help", "-h"}, true, false},
+		{"plan_json", []string{"plan", "out", "set", "--room", "--json", "--json"}, false, true},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			for b.Loop() {
+				if wantsOfflineHelp(tc.args[0], tc.args[1:]) != tc.help || wantsJSONErrors(tc.args) != tc.json {
+					b.Fatal("unexpected flag intent")
+				}
+			}
+		})
+	}
+}
+
 func BenchmarkOfflineConfig(b *testing.B) {
 	cfg := &native.Config{
 		Defaults: native.DefaultsConfig{Backend: "airplay", Rooms: []string{"Office", "Kitchen"}},

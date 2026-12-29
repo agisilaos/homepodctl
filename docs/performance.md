@@ -6,7 +6,8 @@ per case. Fixture preparation happens outside the measured loops.
 
 | Workload | What one operation covers |
 |---|---|
-| Arguments | Discover help and JSON intent for play, config and plan, including 128 room values. The flag-free case isolates parsing. |
+| Arguments | Check for possible help or JSON flags, including scans of 128 room values. The JSON case requests JSON and the flag-free case isolates parsing. |
+| Flag values | Exercise full intent checks for a literal config tail, a flag-shaped room, help after a value and a nested plan with JSON output. |
 | Playlist search | Decode and validate the same in-memory JSON for 4,096 playlists, rank and return zero, one or all matches. |
 | Config | Validate 1,000 aliases and 6,400 mappings across 32 rooms, build inherited alias rows or compile a two-step play and volume routine for one room. |
 | Completion | Build the shared vocabulary or render a full Bash, Zsh or Fish script with 500 aliases and 500 playlist names. |
@@ -18,8 +19,12 @@ Music or a HomePod takes to respond.
 ## Compare two revisions
 
 Keep the Go version, machine, fixture source and CPU setting the same. Build
-both revisions before sampling. Run the following in each checkout that has
-the same benchmarks, alternating which revision goes first across five pairs.
+both revisions before sampling. If the older revision predates the benchmarks,
+copy `cmd/homepodctl/offline_bench_test.go` and
+`internal/music/offline_bench_test.go` into the corresponding packages in a
+temporary copy of that revision. This works with `6777b06`. Check that both
+runs list the same cases. A passing command with no benchmark rows gives no
+comparison. Alternate which revision goes first across five pairs.
 
 ```sh
 go test -run '^$' -bench '^BenchmarkOffline' -benchmem -benchtime=250ms -cpu=1 ./cmd/homepodctl ./internal/music
