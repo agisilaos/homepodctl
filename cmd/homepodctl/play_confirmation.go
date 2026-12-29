@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -26,8 +27,7 @@ func observeAirPlay(parent context.Context, out *actionResult) {
 			out.ConfirmationReason = observationFailure(ctx.Err())
 			return
 		}
-		snapshot, err := playbackApp.Snapshot(ctx)
-		np := snapshot.NowPlaying
+		np, err := observePlayRequest(ctx, out.Rooms)
 		out.NowPlaying = nil
 		if np.PlayerState != "" {
 			out.NowPlaying = &np
@@ -36,8 +36,7 @@ func observeAirPlay(parent context.Context, out *actionResult) {
 			out.ConfirmationReason = observationFailure(ctx.Err())
 			return
 		}
-		// A device read can fail after Music has returned a valid player.
-		// Only a requested route needs that second part of the snapshot.
+		// A route read can fail after Music returned valid player details.
 		if err != nil && out.NowPlaying == nil {
 			out.ConfirmationReason = observationFailure(err)
 			return
@@ -51,6 +50,14 @@ func observeAirPlay(parent context.Context, out *actionResult) {
 			return
 		}
 	}
+}
+
+func observePlayRequest(ctx context.Context, rooms []string) (music.NowPlaying, error) {
+	if len(rooms) == 0 {
+		return playbackApp.PlayerDetails(ctx)
+	}
+	snapshot, err := playbackApp.Snapshot(ctx)
+	return snapshot.NowPlaying, err
 }
 
 func observationFailure(err error) string {
@@ -82,16 +89,25 @@ func playbackMismatch(np music.NowPlaying, id string, rooms []string, deviceErr 
 }
 
 func sameSelectedRooms(rooms []string, selected []music.AirPlayDevice) bool {
-	wanted := make(map[string]bool, len(rooms))
-	for _, room := range rooms {
-		wanted[strings.ToLower(strings.TrimSpace(room))] = true
+	wanted := make([]string, 0, len(rooms))
+	index := func(name string) int {
+		return slices.IndexFunc(wanted, func(room string) bool { return strings.EqualFold(name, room) })
 	}
-	for _, device := range selected {
-		name := strings.ToLower(strings.TrimSpace(device.Name))
-		if name == "" || !wanted[name] {
+	for _, room := range rooms {
+		name := strings.TrimSpace(room)
+		if name == "" {
 			return false
 		}
-		delete(wanted, name)
+		if index(name) < 0 {
+			wanted = append(wanted, name)
+		}
+	}
+	for _, device := range selected {
+		i := index(strings.TrimSpace(device.Name))
+		if i < 0 {
+			return false
+		}
+		wanted = slices.Delete(wanted, i, i+1)
 	}
 	return len(wanted) == 0
 }

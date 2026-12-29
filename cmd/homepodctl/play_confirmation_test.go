@@ -98,9 +98,6 @@ func TestAirPlayFeedbackStreams(t *testing.T) {
 	previous := quiet
 	t.Cleanup(func() { quiet = previous })
 	cfg := &native.Config{Defaults: native.DefaultsConfig{Backend: "airplay"}}
-	playbackApp.snapshotFn = func(context.Context) (music.PlaybackSnapshot, error) {
-		return music.PlaybackSnapshot{NowPlaying: music.NowPlaying{PlayerState: "playing", PlaylistID: "A"}}, nil
-	}
 	out := captureStdout(t, func() { cmdPlay(t.Context(), cfg, []string{"Focus"}) })
 	if !strings.Contains(out, "confirmed playlist playback") || strings.Contains(out, "selected outputs") {
 		t.Fatalf("no room target: %q", out)
@@ -130,11 +127,42 @@ func TestAirPlayFeedbackStreams(t *testing.T) {
 
 func TestPlayWithoutRoomTargetOnlyConfirmsPlaylist(t *testing.T) {
 	recordPlayBackend(t)
-	playbackApp.snapshotFn = func(context.Context) (music.PlaybackSnapshot, error) {
-		return music.PlaybackSnapshot{NowPlaying: music.NowPlaying{PlayerState: "playing", PlaylistID: "A"}}, errors.New("device failure")
-	}
-	out, err := runPlayJSON(t, &native.Config{}, []string{"Focus", "--backend", "airplay"}, false)
-	if err != nil || out.Confirmation != "confirmed" || len(out.Rooms) != 0 || out.NowPlaying == nil || out.NowPlaying.Outputs != nil {
-		t.Fatalf("result=%+v err=%v", out, err)
+	synctest.Test(t, func(t *testing.T) {
+		reads := 0
+		playbackApp.playerFn = func(context.Context) (music.NowPlaying, error) {
+			reads++
+			if reads == 1 {
+				return music.NowPlaying{PlayerState: "paused"}, nil
+			}
+			return music.NowPlaying{PlayerState: "playing", PlaylistID: "A"}, nil
+		}
+		playbackApp.snapshotFn = func(context.Context) (music.PlaybackSnapshot, error) {
+			return music.PlaybackSnapshot{NowPlaying: music.NowPlaying{PlayerState: "playing", PlaylistID: "A"}}, errors.New("device failure")
+		}
+		out, err := runPlayJSON(t, &native.Config{}, []string{"Focus", "--backend", "airplay"}, false)
+		if err != nil || reads != 2 || out.Confirmation != "confirmed" || len(out.Rooms) != 0 || out.NowPlaying == nil || out.NowPlaying.Outputs != nil {
+			t.Fatalf("result=%+v err=%v", out, err)
+		}
+	})
+}
+
+func TestRoomlessPlaybackSkipsDeviceDiscovery(t *testing.T) {
+	recordPlayBackend(t)
+	synctest.Test(t, func(t *testing.T) {
+		playbackApp.snapshotFn = func(ctx context.Context) (music.PlaybackSnapshot, error) {
+			<-ctx.Done()
+			return music.PlaybackSnapshot{NowPlaying: music.NowPlaying{PlayerState: "playing", PlaylistID: "A"}}, ctx.Err()
+		}
+		start := time.Now()
+		out, err := runPlayJSON(t, &native.Config{}, []string{"Focus", "--backend", "airplay"}, false)
+		if err != nil || out.Confirmation != "confirmed" || time.Since(start) >= 2*time.Second {
+			t.Fatalf("after %v: result=%+v err=%v", time.Since(start), out, err)
+		}
+	})
+}
+
+func TestSelectedRoomsUseUnicodeCaseFolding(t *testing.T) {
+	if !sameSelectedRooms([]string{"ΧΩΡΟΣ", "χωροσ"}, []music.AirPlayDevice{{Name: "χωρος"}}) {
+		t.Fatal("room matching must handle both forms of sigma")
 	}
 }

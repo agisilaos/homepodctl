@@ -33,13 +33,13 @@ func recordPlayBackend(t *testing.T) *playBackendRecorder {
 	oldSearch, oldLookup := searchPlaylists, findPlaylistNameByID
 	oldOutputs, oldVolume := playbackApp.setRouteFn, playbackApp.setVolumeFn
 	oldShuffle, oldPlay := setShuffle, playPlaylistByID
-	oldSnapshot := playbackApp.snapshotFn
+	oldSnapshot, oldDetails := playbackApp.snapshotFn, playbackApp.playerFn
 	oldNow, oldShortcut := playbackApp.nowPlayingFn, runNativeShortcut
 	t.Cleanup(func() {
 		searchPlaylists, findPlaylistNameByID = oldSearch, oldLookup
 		playbackApp.setRouteFn, playbackApp.setVolumeFn = oldOutputs, oldVolume
 		setShuffle, playPlaylistByID = oldShuffle, oldPlay
-		playbackApp.snapshotFn = oldSnapshot
+		playbackApp.snapshotFn, playbackApp.playerFn = oldSnapshot, oldDetails
 		playbackApp.nowPlayingFn, runNativeShortcut = oldNow, oldShortcut
 	})
 	r := &playBackendRecorder{
@@ -76,6 +76,10 @@ func recordPlayBackend(t *testing.T) *playBackendRecorder {
 	playbackApp.nowPlayingFn = func(context.Context) (music.NowPlaying, error) {
 		r.calls = append(r.calls, "now")
 		return r.nowPlaying, r.nowErr
+	}
+	playbackApp.playerFn = func(context.Context) (music.NowPlaying, error) {
+		r.calls = append(r.calls, "player")
+		return music.NowPlaying{PlayerState: "playing", PlaylistID: "A"}, nil
 	}
 	playbackApp.snapshotFn = func(context.Context) (music.PlaybackSnapshot, error) {
 		r.calls = append(r.calls, "snapshot")
@@ -421,7 +425,12 @@ func TestCmdPlayRoomResolution(t *testing.T) {
 									}
 								}
 							}
-							wantCalls = append(wantCalls, "shuffle:false", "play:A", "snapshot")
+							wantCalls = append(wantCalls, "shuffle:false", "play:A")
+							if len(tc.wantRooms) == 0 {
+								wantCalls = append(wantCalls, "player")
+							} else {
+								wantCalls = append(wantCalls, "snapshot")
+							}
 						}
 					}
 				}

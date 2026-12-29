@@ -10,6 +10,7 @@ import (
 // and the interactive TUI. Function fields preserve the repository's focused
 // test seams while keeping the consumer-facing behavior in one service.
 type playbackApplication struct {
+	playerFn     func(context.Context) (music.NowPlaying, error)
 	snapshotFn   func(context.Context) (music.PlaybackSnapshot, error)
 	nowPlayingFn func(context.Context) (music.NowPlaying, error)
 	devicesFn    func(context.Context) ([]music.AirPlayDevice, error)
@@ -24,6 +25,7 @@ type playbackApplication struct {
 
 func newPlaybackApplication() *playbackApplication {
 	return &playbackApplication{
+		playerFn:     music.GetPlayerDetails,
 		snapshotFn:   music.GetPlaybackSnapshot,
 		nowPlayingFn: music.GetNowPlaying,
 		devicesFn:    music.ListAirPlayDevices,
@@ -35,6 +37,10 @@ func newPlaybackApplication() *playbackApplication {
 		nextFn:       music.NextTrack,
 		previousFn:   music.PreviousTrack,
 	}
+}
+
+func (p *playbackApplication) PlayerDetails(ctx context.Context) (music.NowPlaying, error) {
+	return p.playerFn(ctx)
 }
 
 func (p *playbackApplication) Snapshot(ctx context.Context) (music.PlaybackSnapshot, error) {

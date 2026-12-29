@@ -8,6 +8,12 @@ import (
 	"strings"
 )
 
+// GetPlayerDetails reads Music playback without enumerating AirPlay devices.
+// Outputs is nil because the route was not observed.
+func GetPlayerDetails(ctx context.Context) (NowPlaying, error) {
+	return getNowPlayingDetails(ctx)
+}
+
 func getNowPlayingDetails(ctx context.Context) (NowPlaying, error) {
 	var current NowPlaying
 	_, err := runMusicRead(ctx, func(ctx context.Context) ([]byte, error) {
