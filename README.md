@@ -668,6 +668,12 @@ missing preconditions, and wait timeouts. With `--json`, the failed run result
 is on stdout with step error details; pre-execution errors use stderr instead.
 See the [automation exit and output contract](docs/automation-v1-cli-spec.md#exit-codes).
 
+## Plain output
+
+Use `--plain` for compact text where supported. The [row layout reference](docs/output.md)
+lists columns and separators. Text cells containing tabs or line breaks use
+quoted escapes to keep the row intact. Use `--json` for original field values.
+
 ## JSON schemas
 
 List the available schemas with `homepodctl schema --json`. A named result wraps

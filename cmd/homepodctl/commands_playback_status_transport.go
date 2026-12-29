@@ -133,7 +133,7 @@ func inferStatusConnection(err error) statusConnection {
 }
 
 func printStatus(res statusResult) {
-	fmt.Fprintf(checkedOutput{os.Stdout}, "ok=%t player=%s", res.OK, res.Player)
+	fmt.Fprintf(checkedOutput{os.Stdout}, "ok=%t player=%s", res.OK, textCell(res.Player))
 	if res.Track != nil && strings.TrimSpace(res.Track.Name) != "" {
 		fmt.Fprintf(checkedOutput{os.Stdout}, " track=%q", res.Track.Name)
 	}
@@ -144,12 +144,12 @@ func printStatus(res statusResult) {
 	if len(res.Outputs) > 0 {
 		parts := make([]string, 0, len(res.Outputs))
 		for _, o := range res.Outputs {
-			parts = append(parts, fmt.Sprintf("%s(vol=%d)", o.DeviceName, o.Volume))
+			parts = append(parts, outputWithVolume(o.DeviceName, o.Volume))
 		}
 		fmt.Fprintf(checkedOutput{os.Stdout}, "outputs=%s\n", strings.Join(parts, ", "))
 	}
 	if len(res.Route) > 0 {
-		fmt.Fprintf(checkedOutput{os.Stdout}, "route=%s\n", strings.Join(res.Route, ", "))
+		fmt.Fprintf(checkedOutput{os.Stdout}, "route=%s\n", joinCells(res.Route, ", ", textCell))
 	}
 	if res.Volume != nil {
 		fmt.Fprintf(checkedOutput{os.Stdout}, "volume=%d\n", *res.Volume)
@@ -175,16 +175,16 @@ func printStatusPlain(res statusResult) {
 	}
 	outputs := make([]string, 0, len(res.Outputs))
 	for _, o := range res.Outputs {
-		outputs = append(outputs, fmt.Sprintf("%s=%d", o.DeviceName, o.Volume))
+		outputs = append(outputs, fmt.Sprintf("%s=%d", textCell(o.DeviceName), o.Volume))
 	}
 	fmt.Fprintf(checkedOutput{os.Stdout}, "%t\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
 		res.OK,
-		res.Player,
-		track,
-		artist,
-		album,
+		textCell(res.Player),
+		textCell(track),
+		textCell(artist),
+		textCell(album),
 		volume,
-		strings.Join(res.Route, ","),
+		joinCells(res.Route, ",", textCell),
 		res.Connection.Music,
 		res.Connection.Automation,
 	)

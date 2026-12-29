@@ -145,16 +145,16 @@ func printDoctorReport(report doctorReport, plain bool) {
 	if plain {
 		fmt.Fprintln(checkedOutput{os.Stdout}, "STATUS\tCHECK\tMESSAGE\tTIP")
 		for _, c := range report.Checks {
-			fmt.Fprintf(checkedOutput{os.Stdout}, "%s\t%s\t%s\t%s\n", c.Status, c.Name, c.Message, c.Tip)
+			fmt.Fprintf(checkedOutput{os.Stdout}, "%s\t%s\t%s\t%s\n", c.Status, c.Name, textCell(c.Message), textCell(c.Tip))
 		}
 		return
 	}
 	fmt.Fprintf(checkedOutput{os.Stdout}, "doctor ok=%t checked_at=%s\n", report.OK, report.CheckedAt)
 	for _, c := range report.Checks {
 		if c.Tip != "" {
-			fmt.Fprintf(checkedOutput{os.Stdout}, "%s\t%s\t%s (tip: %s)\n", c.Status, c.Name, c.Message, c.Tip)
+			fmt.Fprintf(checkedOutput{os.Stdout}, "%s\t%s\t%s (tip: %s)\n", c.Status, c.Name, textCell(c.Message), textCell(c.Tip))
 			continue
 		}
-		fmt.Fprintf(checkedOutput{os.Stdout}, "%s\t%s\t%s\n", c.Status, c.Name, c.Message)
+		fmt.Fprintf(checkedOutput{os.Stdout}, "%s\t%s\t%s\n", c.Status, c.Name, textCell(c.Message))
 	}
 }

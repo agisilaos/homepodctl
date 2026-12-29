@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"slices"
 	"strings"
@@ -37,9 +38,7 @@ func listDevices(ctx context.Context, flags parsedArgs) {
 		writeJSON(devs)
 		return
 	}
-	if err := printDevicesTable(os.Stdout, devs, plain); err != nil {
-		die(&stdoutError{cause: err, code: exitGeneric})
-	}
+	checkTableOutput(printDevicesTable(os.Stdout, devs, plain))
 }
 
 func cmdPlaylists(ctx context.Context, args []string) {
@@ -74,12 +73,22 @@ func cmdPlaylists(ctx context.Context, args []string) {
 		}
 		return
 	}
+	checkTableOutput(printPlaylistRows(os.Stdout, playlists, plain))
+}
+
+func printPlaylistRows(w io.Writer, playlists []music.UserPlaylist, plain bool) error {
+	out := strictOutput{w}
 	if !plain {
-		fmt.Fprintln(checkedOutput{os.Stdout}, "PERSISTENT_ID\tNAME")
+		if _, err := fmt.Fprintln(out, "PERSISTENT_ID\tNAME"); err != nil {
+			return err
+		}
 	}
 	for _, p := range playlists {
-		fmt.Fprintf(checkedOutput{os.Stdout}, "%s\t%s\n", p.PersistentID, p.Name)
+		if _, err := fmt.Fprintf(out, "%s\t%s\n", textCell(p.PersistentID), textCell(p.Name)); err != nil {
+			return err
+		}
 	}
+	return nil
 }
 
 func cmdAliases(cfg *native.Config, args []string) {
@@ -103,9 +112,7 @@ func cmdAliases(cfg *native.Config, args []string) {
 		writeJSON(rows)
 		return
 	}
-	if err := printAliasesTable(os.Stdout, rows, plain); err != nil {
-		die(&stdoutError{cause: err, code: exitGeneric})
-	}
+	checkTableOutput(printAliasesTable(os.Stdout, rows, plain))
 }
 
 func missingAliasConfig() (string, bool) {

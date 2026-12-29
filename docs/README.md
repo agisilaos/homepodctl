@@ -11,6 +11,7 @@
 - [User quickstart](automation/quickstart-user.md)
 - [Agent quickstart](automation/quickstart-agent.md)
 - [Troubleshooting](automation/troubleshooting.md)
+- [Plain output layouts and script exit handling](output.md)
 - [Editor schemas for configuration and automation](schemas/README.md)
 - [Config paths and examples](config-paths.md)
 - [Config persistence design](config-persistence-design.md)

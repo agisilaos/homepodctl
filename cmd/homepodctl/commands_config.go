@@ -91,7 +91,7 @@ func cmdConfigGet(args []string) {
 	}
 	switch v := value.(type) {
 	case []string:
-		fmt.Fprintln(checkedOutput{os.Stdout}, strings.Join(v, "\t"))
+		fmt.Fprintln(checkedOutput{os.Stdout}, joinCells(v, "\t", textCell))
 	default:
 		fmt.Fprintf(checkedOutput{os.Stdout}, "%v\n", v)
 	}

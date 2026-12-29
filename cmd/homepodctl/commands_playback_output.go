@@ -24,7 +24,7 @@ func printNowPlaying(np music.NowPlaying) {
 	if np.ShuffleEnabled {
 		sh = "on"
 	}
-	fmt.Fprintf(checkedOutput{os.Stdout}, "state=%s pos=%s%s shuffle=%s repeat=%s\n", np.PlayerState, pos, dur, sh, np.SongRepeat)
+	fmt.Fprintf(checkedOutput{os.Stdout}, "state=%s pos=%s%s shuffle=%s repeat=%s\n", textCell(np.PlayerState), pos, dur, sh, textCell(np.SongRepeat))
 	if np.PlaylistName != "" {
 		fmt.Fprintf(checkedOutput{os.Stdout}, "playlist=%q\n", np.PlaylistName)
 	}
@@ -34,7 +34,7 @@ func printNowPlaying(np music.NowPlaying) {
 	if len(np.Outputs) > 0 {
 		var parts []string
 		for _, o := range np.Outputs {
-			parts = append(parts, fmt.Sprintf("%s(vol=%d)", o.Name, o.Volume))
+			parts = append(parts, outputWithVolume(o.Name, o.Volume))
 		}
 		fmt.Fprintf(checkedOutput{os.Stdout}, "outputs=%s\n", strings.Join(parts, ", "))
 	}
@@ -43,14 +43,14 @@ func printNowPlaying(np music.NowPlaying) {
 func printNowPlayingPlain(np music.NowPlaying) {
 	var outputNames []string
 	for _, o := range np.Outputs {
-		outputNames = append(outputNames, o.Name)
+		outputNames = append(outputNames, textCell(o.Name))
 	}
 	fmt.Fprintf(checkedOutput{os.Stdout}, "%s\t%s\t%s\t%s\t%s\t%s\n",
-		np.PlayerState,
-		np.Track.Name,
-		np.Track.Artist,
-		np.Track.Album,
-		np.PlaylistName,
+		textCell(np.PlayerState),
+		textCell(np.Track.Name),
+		textCell(np.Track.Artist),
+		textCell(np.Track.Album),
+		textCell(np.PlaylistName),
 		strings.Join(outputNames, ","),
 	)
 }
@@ -118,7 +118,7 @@ func printDevicesTable(w io.Writer, devs []music.AirPlayDevice, plain bool) erro
 		if kind == "" {
 			kind = "unknown"
 		}
-		if _, err := fmt.Fprintf(tw, "%s\t%s\t%t\t%t\t%d\n", d.Name, kind, d.Available, d.Selected, d.Volume); err != nil {
+		if _, err := fmt.Fprintf(tw, "%s\t%s\t%t\t%t\t%d\n", tableCell(d.Name), tableCell(kind), d.Available, d.Selected, d.Volume); err != nil {
 			return err
 		}
 	}
@@ -179,7 +179,7 @@ func printAliasesTable(w io.Writer, rows []aliasRow, plain bool) error {
 		} else if !plain && row.PlaylistID != "" {
 			target = row.PlaylistID
 		}
-		if _, err := fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", row.Name, row.Backend, strings.Join(row.Rooms, ","), target); err != nil {
+		if _, err := fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", tableCell(row.Name), tableCell(row.Backend), joinCells(row.Rooms, ",", tableCell), tableCell(target)); err != nil {
 			return err
 		}
 	}
