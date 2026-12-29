@@ -9,6 +9,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"github.com/agisilaos/homepodctl/internal/inputdiag"
 )
 
 type Config struct {
@@ -105,7 +107,7 @@ func LoadConfigOptional() (*Config, error) {
 	}
 	var cfg Config
 	if err := json.Unmarshal(b, &cfg); err != nil {
-		return nil, &ConfigError{Op: "parse", Path: path, Err: err}
+		return nil, &ConfigError{Op: "parse", Path: path, Err: inputdiag.JSON(b, 0, err)}
 	}
 	normalizeConfig(&cfg)
 	return &cfg, nil

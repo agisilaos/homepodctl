@@ -79,7 +79,7 @@ func cmdAutomation(ctx context.Context, cfg *native.Config, args []string) {
 	case "init":
 		cmdAutomationInit(args[1:])
 	default:
-		die(usageErrf("unknown automation subcommand: %q", args[0]))
+		die(usageErrf("unknown automation subcommand: %q (use run, validate, plan or init)", args[0]))
 	}
 }
 
@@ -96,7 +96,7 @@ func automationCommandPlan(mode string, cfg *native.Config, args []string) (reso
 	}
 	path := automationFilePath(flags)
 	if path == "" {
-		die(usageErrf("--file is required"))
+		die(usageErrf("--file is required (use -f <path> or -f - for stdin)"))
 	}
 	// A pipe can stay open indefinitely. Reject invalid flags without reading it,
 	// but preserve file and validation error precedence for ordinary paths.

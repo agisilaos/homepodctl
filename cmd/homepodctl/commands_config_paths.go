@@ -18,11 +18,7 @@ func validateConfigValues(cfg *native.Config) []string {
 	if cfg.Defaults.Volume != nil && (*cfg.Defaults.Volume < 0 || *cfg.Defaults.Volume > 100) {
 		issues = append(issues, fmt.Sprintf("defaults.volume must be 0..100, got %d", *cfg.Defaults.Volume))
 	}
-	for i, room := range cfg.Defaults.Rooms {
-		if strings.TrimSpace(room) == "" {
-			issues = append(issues, fmt.Sprintf("defaults.rooms[%d] must be non-empty", i))
-		}
-	}
+	issues = appendRoomIssues(issues, "defaults", cfg.Defaults.Rooms)
 	for _, name := range slices.Sorted(maps.Keys(cfg.Aliases)) {
 		a := cfg.Aliases[name]
 		if strings.TrimSpace(name) == "" {
@@ -31,11 +27,7 @@ func validateConfigValues(cfg *native.Config) []string {
 		if a.Backend != "" && !validBackend(a.Backend) {
 			issues = append(issues, fmt.Sprintf("aliases.%s.backend must be airplay|native, got %q", name, a.Backend))
 		}
-		for i, room := range a.Rooms {
-			if strings.TrimSpace(room) == "" {
-				issues = append(issues, fmt.Sprintf("aliases.%s.rooms[%d] must be non-empty", name, i))
-			}
-		}
+		issues = appendRoomIssues(issues, "aliases."+name, a.Rooms)
 		if a.Volume != nil && (*a.Volume < 0 || *a.Volume > 100) {
 			issues = append(issues, fmt.Sprintf("aliases.%s.volume must be 0..100, got %d", name, *a.Volume))
 		}
@@ -74,6 +66,53 @@ func validateConfigValues(cfg *native.Config) []string {
 	return issues
 }
 
+func appendRoomIssues(issues []string, path string, rooms []string) []string {
+	for i, room := range rooms {
+		if strings.TrimSpace(room) == "" {
+			issues = append(issues, fmt.Sprintf("%s.rooms[%d] must be non-empty", path, i))
+		}
+	}
+	return issues
+}
+
+func unsupportedConfigPath(key string) error {
+	group, _, _ := strings.Cut(key, ".")
+	hint := "see homepodctl help config"
+	switch group {
+	case "defaults":
+		hint = "use defaults.<field> with backend, playlistId, rooms, shuffle or volume"
+	case "aliases":
+		hint = "use aliases.<name>.<field> with backend, playlist, playlistId, rooms, shortcut, shuffle or volume"
+		if strings.Count(key, ".") > 2 {
+			hint = "edit names containing dots directly in config.json"
+		}
+	case "native":
+		hint = "use native.playlists.<room>.<playlist> or native.volumeShortcuts.<room>.<0-100>"
+		if strings.Count(key, ".") > 3 {
+			hint = "edit names containing dots directly in config.json"
+		}
+	}
+	return usageErrf("unsupported config path %q (%s)", key, hint)
+}
+
+func configAliasName(key string, parts []string) (string, error) {
+	if len(parts) != 3 {
+		return "", unsupportedConfigPath(key)
+	}
+	name := strings.TrimSpace(parts[1])
+	if name == "" {
+		return "", usageErrf("alias name must be non-empty in path %q", key)
+	}
+	return name, nil
+}
+
+func optionalSetting[T any](value *T) any {
+	if value == nil {
+		return nil
+	}
+	return *value
+}
+
 func getConfigPathValue(cfg *native.Config, key string) (any, error) {
 	switch key {
 	case "defaults.backend":
@@ -83,26 +122,20 @@ func getConfigPathValue(cfg *native.Config, key string) (any, error) {
 	case "defaults.shuffle":
 		return cfg.Defaults.Shuffle, nil
 	case "defaults.volume":
-		if cfg.Defaults.Volume == nil {
-			return nil, nil
-		}
-		return *cfg.Defaults.Volume, nil
+		return optionalSetting(cfg.Defaults.Volume), nil
 	case "defaults.rooms":
 		return append([]string(nil), cfg.Defaults.Rooms...), nil
 	}
 
 	parts := strings.Split(key, ".")
-	if len(parts) >= 3 && parts[0] == "aliases" {
-		aliasName := strings.TrimSpace(parts[1])
-		if aliasName == "" {
-			return nil, usageErrf("alias name must be non-empty in path %q", key)
+	if parts[0] == "aliases" {
+		aliasName, err := configAliasName(key, parts)
+		if err != nil {
+			return nil, err
 		}
 		a, ok := cfg.Aliases[aliasName]
 		if !ok {
-			return nil, usageErrf("unknown alias %q", aliasName)
-		}
-		if len(parts) != 3 {
-			return nil, usageErrf("unsupported config path %q", key)
+			return nil, usageErrf("unknown alias %q (list names with homepodctl aliases)", aliasName)
 		}
 		switch parts[2] {
 		case "backend":
@@ -114,24 +147,18 @@ func getConfigPathValue(cfg *native.Config, key string) (any, error) {
 		case "playlistId":
 			return a.PlaylistID, nil
 		case "shuffle":
-			if a.Shuffle == nil {
-				return nil, nil
-			}
-			return *a.Shuffle, nil
+			return optionalSetting(a.Shuffle), nil
 		case "volume":
-			if a.Volume == nil {
-				return nil, nil
-			}
-			return *a.Volume, nil
+			return optionalSetting(a.Volume), nil
 		case "shortcut":
 			return a.Shortcut, nil
 		default:
-			return nil, usageErrf("unsupported config path %q", key)
+			return nil, unsupportedConfigPath(key)
 		}
 	}
 	if len(parts) >= 4 && parts[0] == "native" && parts[1] == "playlists" {
 		if len(parts) != 4 {
-			return nil, usageErrf("unsupported config path %q", key)
+			return nil, unsupportedConfigPath(key)
 		}
 		room := strings.TrimSpace(parts[2])
 		playlist := strings.TrimSpace(parts[3])
@@ -142,7 +169,7 @@ func getConfigPathValue(cfg *native.Config, key string) (any, error) {
 	}
 	if len(parts) >= 4 && parts[0] == "native" && parts[1] == "volumeShortcuts" {
 		if len(parts) != 4 {
-			return nil, usageErrf("unsupported config path %q", key)
+			return nil, unsupportedConfigPath(key)
 		}
 		room := strings.TrimSpace(parts[2])
 		volumeKey := strings.TrimSpace(parts[3])
@@ -151,27 +178,15 @@ func getConfigPathValue(cfg *native.Config, key string) (any, error) {
 		}
 		return cfg.Native.VolumeShortcuts[room][volumeKey], nil
 	}
-	return nil, usageErrf("unsupported config path %q", key)
+	return nil, unsupportedConfigPath(key)
 }
 
 func setConfigPathValue(cfg *native.Config, key string, values []string) error {
 	switch key {
 	case "defaults.playlistId":
-		if len(values) != 1 {
-			return usageErrf("%s expects exactly 1 value", key)
-		}
-		cfg.Defaults.PlaylistID = strings.TrimSpace(values[0])
-		return nil
+		return setConfigText(&cfg.Defaults.PlaylistID, key, values)
 	case "defaults.backend":
-		if len(values) != 1 {
-			return usageErrf("%s expects exactly 1 value", key)
-		}
-		v := strings.TrimSpace(values[0])
-		if !validBackend(v) {
-			return usageErrf("%s must be airplay|native", key)
-		}
-		cfg.Defaults.Backend = v
-		return nil
+		return setConfigBackend(&cfg.Defaults.Backend, key, values)
 	case "defaults.shuffle":
 		if len(values) != 1 {
 			return usageErrf("%s expects exactly 1 value", key)
@@ -199,42 +214,21 @@ func setConfigPathValue(cfg *native.Config, key string, values []string) error {
 	}
 
 	parts := strings.Split(key, ".")
-	if len(parts) >= 3 && parts[0] == "aliases" {
-		if len(parts) != 3 {
-			return usageErrf("unsupported config path %q", key)
-		}
-		aliasName := strings.TrimSpace(parts[1])
-		field := parts[2]
-		if aliasName == "" {
-			return usageErrf("alias name must be non-empty in path %q", key)
+	if parts[0] == "aliases" {
+		aliasName, err := configAliasName(key, parts)
+		if err != nil {
+			return err
 		}
 		a := cfg.Aliases[aliasName]
-		switch field {
+		switch parts[2] {
 		case "backend":
-			if len(values) != 1 {
-				return usageErrf("%s expects exactly 1 value", key)
-			}
-			v := strings.TrimSpace(values[0])
-			if !validBackend(v) {
-				return usageErrf("%s must be airplay|native", key)
-			}
-			a.Backend = v
+			err = setConfigBackend(&a.Backend, key, values)
 		case "rooms":
-			rooms, err := configRooms(key, values)
-			if err != nil {
-				return err
-			}
-			a.Rooms = rooms
+			a.Rooms, err = configRooms(key, values)
 		case "playlist":
-			if len(values) != 1 {
-				return usageErrf("%s expects exactly 1 value", key)
-			}
-			a.Playlist = strings.TrimSpace(values[0])
+			err = setConfigText(&a.Playlist, key, values)
 		case "playlistId":
-			if len(values) != 1 {
-				return usageErrf("%s expects exactly 1 value", key)
-			}
-			a.PlaylistID = strings.TrimSpace(values[0])
+			err = setConfigText(&a.PlaylistID, key, values)
 		case "shuffle":
 			if len(values) != 1 {
 				return usageErrf("%s expects exactly 1 value", key)
@@ -250,18 +244,14 @@ func setConfigPathValue(cfg *native.Config, key string, values []string) error {
 				a.Shuffle = &b
 			}
 		case "volume":
-			volume, err := configVolume(key, values)
-			if err != nil {
-				return err
-			}
-			a.Volume = volume
+			a.Volume, err = configVolume(key, values)
 		case "shortcut":
-			if len(values) != 1 {
-				return usageErrf("%s expects exactly 1 value", key)
-			}
-			a.Shortcut = strings.TrimSpace(values[0])
+			err = setConfigText(&a.Shortcut, key, values)
 		default:
-			return usageErrf("unsupported config path %q", key)
+			return unsupportedConfigPath(key)
+		}
+		if err != nil {
+			return err
 		}
 		if cfg.Aliases == nil {
 			cfg.Aliases = map[string]native.Alias{}
@@ -271,7 +261,7 @@ func setConfigPathValue(cfg *native.Config, key string, values []string) error {
 	}
 	if len(parts) >= 4 && parts[0] == "native" && parts[1] == "playlists" {
 		if len(parts) != 4 {
-			return usageErrf("unsupported config path %q", key)
+			return unsupportedConfigPath(key)
 		}
 		if len(values) != 1 {
 			return usageErrf("%s expects exactly 1 value", key)
@@ -287,7 +277,7 @@ func setConfigPathValue(cfg *native.Config, key string, values []string) error {
 	}
 	if len(parts) >= 4 && parts[0] == "native" && parts[1] == "volumeShortcuts" {
 		if len(parts) != 4 {
-			return usageErrf("unsupported config path %q", key)
+			return unsupportedConfigPath(key)
 		}
 		if len(values) != 1 {
 			return usageErrf("%s expects exactly 1 value", key)
@@ -305,7 +295,27 @@ func setConfigPathValue(cfg *native.Config, key string, values []string) error {
 		cfg.Native.VolumeShortcuts = setShortcutMapping(cfg.Native.VolumeShortcuts, room, volumeKey, shortcut)
 		return nil
 	}
-	return usageErrf("unsupported config path %q", key)
+	return unsupportedConfigPath(key)
+}
+
+func setConfigText(target *string, key string, values []string) error {
+	if len(values) != 1 {
+		return usageErrf("%s expects exactly 1 value", key)
+	}
+	*target = strings.TrimSpace(values[0])
+	return nil
+}
+
+func setConfigBackend(target *string, key string, values []string) error {
+	var backend string
+	if err := setConfigText(&backend, key, values); err != nil {
+		return err
+	}
+	if !validBackend(backend) {
+		return usageErrf("%s must be airplay|native", key)
+	}
+	*target = backend
+	return nil
 }
 
 func validBackend(value string) bool { return value == "airplay" || value == "native" }

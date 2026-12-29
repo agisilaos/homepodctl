@@ -1,6 +1,7 @@
 package native
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -18,6 +19,22 @@ func isolatedConfigPath(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return path
+}
+
+func TestConfigTypeErrorChain(t *testing.T) {
+	path := isolatedConfigPath(t)
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(`{"defaults":{"volume":"loud"}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := LoadConfigOptional()
+	var cfgErr *ConfigError
+	var mismatch *json.UnmarshalTypeError
+	if !errors.As(err, &cfgErr) || cfgErr.Op != "parse" || cfgErr.Path != path || !errors.As(err, &mismatch) || mismatch.Field != "defaults.volume" {
+		t.Fatalf("lost config context: %v", err)
+	}
 }
 
 func TestSaveConfigRoundTrip(t *testing.T) {

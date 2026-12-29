@@ -13,6 +13,10 @@
 | Validation error such as `steps[1].timeout` | Invalid field on the second step | `homepodctl automation validate -f routine.yaml --json` | Count from zero and fix the indicated field. Wait durations range from `1s` to `10m`. |
 | `plan target did not return valid JSON` | Target command broke its internal JSON contract | `homepodctl plan ... --json` | Retry with the current version; if it persists, report the target command and arguments |
 
+Parse errors identify the file or `stdin` for `-f -`. For JSON, count lines
+and UTF-8 bytes within the line from 1. For example, `{"π": !}` fails at
+byte column 8. YAML diagnostics use the parser’s own line numbers.
+
 Use this preflight when uncertain:
 
 Planning and dry-run are offline checks; they do not verify live devices,

@@ -26,7 +26,7 @@ func cmdConfig(args []string) {
 	case "set":
 		cmdConfigSet(args[1:])
 	default:
-		die(usageErrf("unknown config subcommand: %q", args[0]))
+		die(usageErrf("unknown config subcommand: %q (use validate, get or set)", args[0]))
 	}
 }
 

@@ -8,6 +8,9 @@ import (
 	"os"
 	"strings"
 	"time"
+	"unicode"
+
+	"github.com/agisilaos/homepodctl/internal/inputdiag"
 
 	"gopkg.in/yaml.v3"
 )
@@ -36,7 +39,14 @@ func loadAutomationFile(path string) (*automationFile, error) {
 	if err != nil {
 		return nil, err
 	}
-	return parseAutomationBytes(b)
+	doc, err := parseAutomationBytes(b)
+	if err != nil {
+		if strings.TrimSpace(path) == "-" {
+			return nil, fmt.Errorf("stdin: %w", err)
+		}
+		return nil, fmt.Errorf("automation file %q: %w", path, err)
+	}
+	return doc, nil
 }
 
 func readAutomationInput(path string) ([]byte, error) {
@@ -54,17 +64,24 @@ func readAutomationInput(path string) ([]byte, error) {
 	return b, nil
 }
 
-func parseAutomationBytes(b []byte) (*automationFile, error) {
-	b = bytes.TrimSpace(b)
+func parseAutomationBytes(source []byte) (*automationFile, error) {
+	b := bytes.TrimLeftFunc(source, unicode.IsSpace)
+	skipped := len(source) - len(b)
+	b = bytes.TrimRightFunc(b, unicode.IsSpace)
 	if len(b) == 0 {
 		return nil, automationValidationErrf("automation file is empty")
 	}
 	var doc automationFile
 	if b[0] == '{' {
 		if err := json.Unmarshal(b, &doc); err != nil {
-			return nil, automationValidationErrf("invalid automation JSON: %v", err)
+			return nil, automationValidationErrf("invalid automation JSON: %v", inputdiag.JSON(source, skipped, err))
 		}
 		return &doc, nil
+	}
+	// Preserve the existing first-line dedent, but restore leading blank
+	// lines so YAML diagnostics refer to the original document.
+	if n := bytes.Count(source[:skipped], []byte{'\n'}); n > 0 {
+		b = append(bytes.Repeat([]byte{'\n'}, n), b...)
 	}
 	if err := yaml.Unmarshal(b, &doc); err != nil {
 		return nil, automationValidationErrf("invalid automation YAML: %v", err)
@@ -97,7 +114,7 @@ func validateAutomation(doc *automationFile) error {
 }
 
 func validateAutomationDefaults(path string, d automationDefaults) error {
-	if d.Backend != "" && d.Backend != "airplay" && d.Backend != "native" {
+	if d.Backend != "" && !validBackend(d.Backend) {
 		return automationValidationErrf("%s.backend: expected airplay or native", path)
 	}
 	if d.Volume != nil && (*d.Volume < 0 || *d.Volume > 100) {

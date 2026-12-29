@@ -423,6 +423,10 @@ failures from `config-init`, `setup`, and `config set` use exit code `3`
 
 If `doctor` reports a config error, inspect the file at the reported path, fix its
 JSON syntax or access permissions, and run `homepodctl config validate` again.
+For JSON syntax and type errors, the reported line and byte column start at 1.
+They mark where decoding failed, which may be the end of a value. A character
+such as `π` occupies two UTF-8 bytes. Once the file parses, `config validate`
+lists invalid settings by field path.
 Rerunning `config-init` does not repair an existing file. To start fresh, move the
 existing file aside as a backup, run `homepodctl config-init`, then restore your
 defaults and aliases from the backup and validate the result.
