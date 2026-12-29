@@ -16,7 +16,7 @@ homepodctl version
 ```
 
 <details>
-<summary>Build from source with Go 1.27.1</summary>
+<summary>Build from source with Go 1.27.5</summary>
 
 ```sh
 git clone https://github.com/agisilaos/homepodctl.git
@@ -49,7 +49,7 @@ homepodctl playlists
 
 ### Save your defaults
 
-Choose one or more rooms and a playlist in an interactive terminal. This saves preferences without changing playback or the current outputs. Use [v0.4.0](https://github.com/agisilaos/homepodctl/releases/tag/v0.4.0) or later for the chooser.
+Choose one or more rooms and a playlist in an interactive terminal. This saves preferences without changing playback or the current outputs.
 
 ```sh
 homepodctl setup --choose
@@ -74,8 +74,7 @@ Music’s current outputs. Suggested rooms are examples.
 <details>
 <summary>Set defaults without prompts and check diagnostics</summary>
 
-For scripts, use `--strict` to check AirPlay settings before saving. This option is
-in the development build. Check `homepodctl setup --help` for availability.
+In v0.5.0 and later, scripts can use `--strict` to check AirPlay settings before saving.
 macOS can still ask for Automation permission.
 
 For prompt-free setup, run:
@@ -98,7 +97,7 @@ available device per name. Run `homepodctl playlists --query 'Deep Focus' --limi
 your playlist name and use the exact match's `persistentID`. If multiple names
 match, confirm the ID before saving.
 
-With the development build, pass `--strict` to reject a mistake before writing.
+Pass `--strict` to check the room and playlist ID before writing either default.
 
 ```sh
 homepodctl setup --no-input --strict --room 'YOUR_ROOM_NAME' --playlist-id 'YOUR_PLAYLIST_ID' --json
@@ -113,7 +112,7 @@ If diagnostics, device discovery or a required library lookup fail, setup exits
 With `--json`, these errors go to stderr and stdout is empty.
 Use `--strict` with AirPlay and explicit settings. Omit it for `--choose` or native setup.
 
-On v0.4.0, or to intentionally save offline preferences, omit `--strict`.
+Omit `--strict` to save preferences while a speaker is offline.
 Check names first because a typo can replace a working room even if setup warns you.
 
 ```sh
@@ -133,7 +132,7 @@ offline or a playlist is missing. Setup never infers defaults from current outpu
 
 **Reading setup results**
 
-The development build summarizes saved and unchanged preferences before diagnostics.
+Setup summarizes saved and unchanged preferences before diagnostics.
 In `homepodctl setup --no-input --json`, `ok` describes diagnostics. To check your
 saved AirPlay defaults, inspect the additional `discovery` object.
 
@@ -147,7 +146,7 @@ saved AirPlay defaults, inspect the additional `discovery` object.
 warning tells you whether setup saved a new ID or kept the previous one.
 For a fixed route, verify the expected
 rooms are present and all `available`, and that the playlist is `found`.
-Native setup omits `discovery`. The published v0.4.0 also omits it.
+The `discovery` object is available for AirPlay setup starting in v0.5.0. Native setup omits it.
 
 `--choose` requires interactive terminal input and AirPlay. Combining it with
 `--no-input`, `--json`, `--quiet`, redirected input, or the native backend exits
@@ -173,8 +172,7 @@ After saving both defaults, check the selected rooms and playlist. The preview m
 homepodctl play --dry-run
 ```
 
-For a saved playlist, look for `playlist_id` alongside the rooms. For example,
-the development build shows a two-room preview like this.
+For a saved playlist, look for `playlist_id` alongside the rooms. Here’s a two-room example.
 
 ```text
 dry-run action=play backend=airplay rooms=["Kitchen", "Living Room"] playlist_id="FA00000000000004" shuffle=false
@@ -193,6 +191,8 @@ This starts your saved playlist on the selected speakers. Check the playing trac
 homepodctl play
 homepodctl status
 ```
+
+Starting in v0.5.0, direct AirPlay `play` warns when Music cannot confirm the requested playlist or rooms. Scripts can [check `confirmation` in the JSON result](#checking-airplay-playback) even when the command exits successfully.
 
 If a command times out, check the room and `homepodctl status` before retrying. [Playback may already have changed](#uncertain-playback-outcomes).
 
@@ -835,7 +835,7 @@ This tool is macOS-only (it relies on `osascript` + Music.app, and optionally `s
 - **Release preflight:** `make release-check VERSION=vX.Y.Z` runs verification and additionally requires a clean checkout, an unpublished version and its reviewed top changelog section. `make release-check-ci` validates the historical top version and allows its existing tag.
 - **Release dry run:** `make release-dry-run VERSION=vX.Y.Z` builds and validates both archives, checksums, approved notes and the Ruby Homebrew formula without publication writes.
 - **After approval** run `make release VERSION=vX.Y.Z` to publish a GitHub Release and update the Homebrew formula in `agisilaos/homebrew-tap`.
-- **Release toolchain:** Go 1.27.1 for local builds, release commands and all CI jobs.
+- **Release toolchain:** Go 1.27.5 for local builds, release commands and all CI jobs.
 - **Release scripts:** `scripts/release-check.sh` and `scripts/release.sh`
 - **Release guide:** [Preparation, validation and publishing](RELEASING.md). Actual publication requires `main`; the selected tap branch and formula are prepared before tag/GitHub writes.
 - **Interrupted release:** the script reports the stopped step and command outcomes. Preserve the original artifacts and follow [manual recovery](docs/release-recovery.md); rerunning does not resume publication.

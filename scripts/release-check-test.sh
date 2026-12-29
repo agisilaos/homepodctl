@@ -335,7 +335,7 @@ check_verification_orchestration() {
   local scratch="$fixture_root/$name-check"
   local output status stages
   local expected_toolchain="go1.22.12"
-  [[ -z "$version" ]] || expected_toolchain="go1.27.1"
+  [[ -z "$version" ]] || expected_toolchain="go1.27.5"
   local -a command=(./scripts/release-check.sh)
 
   if [[ -n "$version" ]]; then

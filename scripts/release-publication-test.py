@@ -35,7 +35,7 @@ if tool == "mktemp":
     assert args == ["-d"], args
     sys.exit(subprocess.call([os.environ["RELEASE_TEST_MKTEMP"], "-d", str(root / "tmp/XXXXXX")]))
 if tool == "go":
-    assert os.environ.get("GOTOOLCHAIN") == "go1.27.1", os.environ.get("GOTOOLCHAIN")
+    assert os.environ.get("GOTOOLCHAIN") == "go1.27.5", os.environ.get("GOTOOLCHAIN")
     if args == ["env", "GOHOSTOS", "GOHOSTARCH"]:
         print("darwin\narm64")
         sys.exit(0)

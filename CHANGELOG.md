@@ -4,6 +4,28 @@ All notable changes to this project will be documented in this file.
 
 The format is based on *Keep a Changelog*, and this project adheres to *Semantic Versioning*.
 
+## [v0.5.0] - 2026-12-29
+
+### Added
+
+- Direct AirPlay `play` now checks whether Music reports the requested playlist playing and, when specified or inferred, the expected rooms selected. Exit 0 still means Music accepted the request. Check `confirmation` in JSON or watch for a warning before retrying. [Playback confirmation](https://github.com/agisilaos/homepodctl/commit/4b35cf280708ca8db466bfa8d8088f7c7971ebde) · [Room matching](https://github.com/agisilaos/homepodctl/commit/7647f37d5fcff03f1be3b32b80550e3cf4aea206)
+- `setup --strict` checks the AirPlay rooms and playlist ID you supply before saving any changes. [Strict setup](https://github.com/agisilaos/homepodctl/commit/5845b8e1cf082a55e90b7c7673cafb0aafe79a9f)
+- Nine new JSON schemas describe command results, including setup and automation. Editor schemas help catch mistakes in configuration and automation files. [Command results](https://github.com/agisilaos/homepodctl/commit/71a836405f6857d434a7ffe3e0dc08495728eedc) · [Editor schemas](https://github.com/agisilaos/homepodctl/commit/dd69f15b781658c924e9b377fdedf24bdfc6fad8)
+- Command help works even with a broken config file. Shell completions now suggest schema names and built-in configuration keys. [Offline help](https://github.com/agisilaos/homepodctl/commit/3c690608dea2b1e7267440dcb48a036f6c11f0dd) · [Config completion](https://github.com/agisilaos/homepodctl/commit/07b602dd89959007e04ce4dae96ab2ff5e39c4e4)
+
+### Changed
+
+- **Automation compatibility** — Move room selections from `play` steps to `defaults.rooms`. Routines now reject previously ignored room overrides. Native volume commands also require a target room. [Room validation](https://github.com/agisilaos/homepodctl/commit/dd7b4c7c758fa5edce4e1bc7e4f3448c942998c4)
+- Text previews quote each room separately and omit empty playback targets. Use `--json` if your scripts parse previews. [Preview format](https://github.com/agisilaos/homepodctl/commit/0818dd411680b3f6a8103ba86fbcec1fa9075b79)
+- Playlist searches use less memory on large libraries, and commands skip building schemas they do not use. [Playlist search](https://github.com/agisilaos/homepodctl/commit/8b928209e7a9e3b10c8a52d330d3729607b9baa4) · [Command startup](https://github.com/agisilaos/homepodctl/commit/0a9f7d3b551d14db083190cbbabad0584ba53089)
+
+### Fixed
+
+- Piped automation plans retain their input, invalid room entries fail before playback, and Music reads respect wait timeouts. [Piped plans](https://github.com/agisilaos/homepodctl/commit/3c0a63556a5eb9c81bb7483f89c0ec2f01d720ca) · [Wait deadlines](https://github.com/agisilaos/homepodctl/commit/0ee3ab9b43457e12888429ed37b655a684de95c1)
+- Alias listings and previews now identify the playlist ID that AirPlay playback will use. [Alias listings](https://github.com/agisilaos/homepodctl/commit/1cfdd9749ba4b1e737c64431791368fab4f492fa) · [Preview IDs](https://github.com/agisilaos/homepodctl/commit/1840d374be1a44078b2c869a09d3fec568c6427a)
+- Setup reports whether it saved a playlist ID when discovery fails. `doctor` warns about invalid settings and gives more specific recovery steps. [Setup feedback](https://github.com/agisilaos/homepodctl/commit/48e12090e9cf8285884e061644b00c5daf133d9b) · [Diagnostics](https://github.com/agisilaos/homepodctl/commit/4bcf044191a613a4f7d829eeaeda06e962148ab1)
+- The dashboard keeps diagnostics visible after resizing and restores feedback for blocked actions after a refresh recovers. [Resizing](https://github.com/agisilaos/homepodctl/commit/3dee3437be375833c1a390e1e08efe9f2df4dfc0) · [Refresh recovery](https://github.com/agisilaos/homepodctl/commit/e54272bfcf67f9451536f762cd6c1d530f6ea067)
+
 ## [v0.4.0] - 2026-12-24
 
 ### Changed
