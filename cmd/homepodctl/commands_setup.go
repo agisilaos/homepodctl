@@ -214,7 +214,8 @@ func cmdSetup(ctx context.Context, args []string) {
 	if opts.strict && cfg.Defaults.Rooms == nil {
 		cfg.Defaults.Rooms = []string{}
 	}
-	doctor := runDoctorChecks(ctx)
+	// Setup already validated the proposed settings. Strict mode has not saved them yet.
+	doctor := collectDoctorReport(ctx, false)
 	if !opts.choose {
 		devices, devErr = discoverSetupDevices(ctx)
 		if cfg.Defaults.Backend != "native" {

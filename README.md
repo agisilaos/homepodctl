@@ -571,6 +571,13 @@ homepodctl doctor
 homepodctl doctor --json
 ```
 
+If a readable configuration has invalid settings, `doctor` reports a warning
+with the number of issues. Run `homepodctl config validate` for field names.
+If several settings are invalid, back up `config.json`, correct them together
+in the file and validate again. Each `config set` checks the entire result.
+Warnings alone keep the doctor exit code at 0. Unreadable or malformed files
+fail the check and give exit code 1. Neither command changes your settings.
+
 Bash, Zsh, and Fish completions share command-specific flags, supported subcommands and `plan` targets, and known values such as rooms, playlists, presets, schema names, and backends. Canonical long options and explicit short aliases are suggested; legacy single-dash names remain accepted without being suggested.
 
 For `config get` and `config set`, type `defaults.` and press Tab to complete the
