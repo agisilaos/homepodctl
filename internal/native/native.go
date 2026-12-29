@@ -135,12 +135,26 @@ func SaveConfig(cfg *Config) error {
 }
 
 func InitConfig() (string, error) {
+	path, _, err := EnsureConfig()
+	return path, err
+}
+
+// EnsureConfig reports whether it created a starter file. Existing file
+// contents are deliberately neither parsed nor overwritten.
+func EnsureConfig() (string, bool, error) {
 	path, err := ConfigPath()
 	if err != nil {
-		return "", &ConfigError{Op: "resolve", Err: err}
+		return "", false, &ConfigError{Op: "resolve", Err: err}
 	}
-	if _, err := os.Stat(path); err == nil {
-		return path, nil
+	info, err := os.Stat(path)
+	if err == nil {
+		if !info.Mode().IsRegular() {
+			return "", false, &ConfigError{Op: "inspect", Path: path, Err: errors.New("expected a regular file")}
+		}
+		return path, false, nil
+	}
+	if !os.IsNotExist(err) {
+		return "", false, &ConfigError{Op: "inspect", Path: path, Err: err}
 	}
 
 	cfg := Config{
@@ -152,9 +166,9 @@ func InitConfig() (string, error) {
 	normalizeConfig(&cfg)
 
 	if err := SaveConfig(&cfg); err != nil {
-		return "", err
+		return "", false, err
 	}
-	return path, nil
+	return path, true, nil
 }
 
 func normalizeConfig(cfg *Config) {

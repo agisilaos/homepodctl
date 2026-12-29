@@ -179,7 +179,7 @@ func main() {
 		if cfg != nil {
 			return cfg
 		}
-		loadedCfg, cfgErr := native.LoadConfigOptional()
+		loadedCfg, cfgErr := loadConfigOptional()
 		if cfgErr != nil {
 			die(cfgErr)
 		}
@@ -197,7 +197,10 @@ func main() {
 		parseFlagOnlyArgs("version", args)
 		fmt.Fprintf(checkedOutput{os.Stdout}, "homepodctl %s (%s) %s\n", version, commit, date)
 	case "automation":
-		cmdAutomation(ctx, loadCfg(), args)
+		if len(args) > 0 && (args[0] == "plan" || args[0] == "run") {
+			loadCfg()
+		}
+		cmdAutomation(ctx, cfg, args)
 	case "config":
 		cmdConfig(args)
 	case "completion":
@@ -217,7 +220,10 @@ func main() {
 	case "tui":
 		cmdTUI(context.Background(), args)
 	case "out":
-		cmdOut(ctx, loadCfg(), args)
+		if len(args) > 0 && args[0] == "set" {
+			loadCfg()
+		}
+		cmdOut(ctx, cfg, args)
 	case "aliases":
 		cmdAliases(loadCfg(), args)
 	case "run":

@@ -28,6 +28,8 @@ type planResponse struct {
 	Plan    map[string]any `json:"plan"`
 }
 
+func schemaNames() []string { return slices.Sorted(maps.Keys(cliSchemas)) }
+
 func cmdSchema(args []string) {
 	flags, pos, err := parseArgs("schema", args)
 	if err != nil {
@@ -42,7 +44,7 @@ func cmdSchema(args []string) {
 	}
 
 	if len(pos) == 0 {
-		names := slices.Sorted(maps.Keys(cliSchemas))
+		names := schemaNames()
 		if jsonOut {
 			writeJSON(schemaIndex{Schemas: names})
 			return
@@ -57,7 +59,7 @@ func cmdSchema(args []string) {
 	name := strings.TrimSpace(pos[0])
 	schema, ok := cliSchemas[name]
 	if !ok {
-		die(usageErrf("unknown schema %q", name))
+		die(usageErrf("unknown schema %q (expected %s)", name, strings.Join(schemaNames(), ", ")))
 	}
 	if jsonOut {
 		writeJSON(schemaEnvelope{Name: name, Schema: schema})

@@ -291,11 +291,16 @@ func cmdNativeRun(ctx context.Context, args []string) {
 }
 
 func cmdConfigInit() {
-	path, err := native.InitConfig()
+	path, created, err := native.EnsureConfig()
 	if err != nil {
 		die(err)
 	}
-	if !quiet {
+	if quiet {
+		return
+	}
+	if created {
 		fmt.Fprintf(checkedOutput{os.Stdout}, "Wrote %s\n", path)
+	} else {
+		fmt.Fprintf(checkedOutput{os.Stdout}, "Existing config unchanged: %s\n", path)
 	}
 }

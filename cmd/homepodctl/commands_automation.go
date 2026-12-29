@@ -169,7 +169,7 @@ func cmdAutomationInit(args []string) {
 	}
 	preset := strings.TrimSpace(flags.string("preset"))
 	if preset == "" {
-		die(usageErrf("--preset is required"))
+		die(usageErrf("--preset is required (expected %s)", strings.Join(automationPresetNames(), ", ")))
 	}
 	doc, err := automationPreset(preset)
 	if err != nil {
@@ -231,7 +231,14 @@ func emitAutomationResult(result automationCommandResult, jsonOut bool) {
 	}
 	fmt.Fprintf(checkedOutput{os.Stdout}, "automation name=%q mode=%s ok=%t steps=%d\n", result.Name, result.Mode, result.OK, len(result.Steps))
 	for _, st := range result.Steps {
-		fmt.Fprintf(checkedOutput{os.Stdout}, "%d/%d %s ok=%t\n", st.Index+1, len(result.Steps), st.Type, st.OK)
+		detail := ""
+		switch {
+		case st.Skipped:
+			detail = " skipped=true"
+		case !st.OK:
+			detail = fmt.Sprintf(" failed (JSON field steps[%d].error)", st.Index)
+		}
+		fmt.Fprintf(checkedOutput{os.Stdout}, "%d/%d %s ok=%t%s\n", st.Index+1, len(result.Steps), st.Type, st.OK, detail)
 	}
 }
 

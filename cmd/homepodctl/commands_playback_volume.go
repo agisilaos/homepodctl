@@ -32,7 +32,10 @@ func cmdVolume(ctx context.Context, cfg *native.Config, name string, args []stri
 		die(err)
 	} else if ok {
 		value = v
-	} else if len(positionals) > 0 {
+	} else {
+		if len(positionals) == 0 {
+			die(usageErrf("usage: homepodctl %s <0-100> [<room> ...] [--backend airplay|native]", name))
+		}
 		v, err := strconv.Atoi(positionals[0])
 		if err != nil {
 			die(usageErrf("usage: homepodctl %s <0-100> [<room> ...] [--backend airplay|native]", name))

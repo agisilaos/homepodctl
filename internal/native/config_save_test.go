@@ -241,3 +241,29 @@ func TestInitConfigLeavesExistingConfigUntouched(t *testing.T) {
 		t.Fatal("initialization changed existing config metadata")
 	}
 }
+
+func TestInitConfigInvalidPaths(t *testing.T) {
+	for _, kind := range []string{"directory", "non-directory parent"} {
+		t.Run(kind, func(t *testing.T) {
+			path := isolatedConfigPath(t)
+			if kind == "directory" {
+				if err := os.MkdirAll(path, 0700); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				parent := filepath.Dir(path)
+				if err := os.MkdirAll(filepath.Dir(parent), 0700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(parent, []byte("file"), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			_, err := InitConfig()
+			var cfgErr *ConfigError
+			if !errors.As(err, &cfgErr) || cfgErr.Path != path || cfgErr.Op != "inspect" {
+				t.Fatalf("expected inspection error for %q, got %v", path, err)
+			}
+		})
+	}
+}

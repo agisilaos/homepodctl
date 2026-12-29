@@ -80,7 +80,11 @@ func TestConfigCommandsReportSaveErrors(t *testing.T) {
 			if err := os.MkdirAll(path, 0o755); err != nil {
 				t.Fatal(err)
 			}
-			// Bypass loading to exercise the save failure, not a read failure.
+			// Bypass initialization and loading so the directory exercises the
+			// write failure even when initialization would reject it earlier.
+			origInit := initConfig
+			t.Cleanup(func() { initConfig = origInit })
+			initConfig = func() (string, error) { return path, nil }
 			origLoad := loadConfigOptional
 			t.Cleanup(func() { loadConfigOptional = origLoad })
 			loadConfigOptional = func() (*native.Config, error) { return &native.Config{}, nil }

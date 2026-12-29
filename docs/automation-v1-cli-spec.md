@@ -56,7 +56,7 @@ Usage:
 ### `homepodctl automation plan`
 
 Purpose: compile an offline recipe with file/config defaults (no backend calls).
-Use `--json` to inspect resolved step fields; human output shows step outcomes only.
+Use `--json` to inspect resolved step fields; human output distinguishes failed steps from skipped ones. The first failed step points to its zero-based JSON error field. Inspect the room before retrying a failed run.
 
 ```text
 Usage:
@@ -144,7 +144,7 @@ Not supported in v1: branching, retries, loops, conditions, arbitrary scripts.
 - `plan`, `run --dry-run`, and `run` compile the same offline recipe before any step executes. Planning makes no Music or Shortcuts calls, waits, or prompts.
 - File defaults override `config.json` defaults; an absent backend falls back to `airplay`. `out.set` requires its own rooms. `volume.set` uses its step rooms, then file/config rooms, and always requires its own value. `play` uses file/config rooms, volume, and shuffle.
 - Every automation `play` step must supply its own `query` or `playlistId`. The saved `defaults.playlistId` applies to direct `play` and `plan play` only.
-- `validate` checks the file using file/built-in defaults, without merging config defaults. All automation CLI subcommands currently load config first, so a malformed config can still prevent validation, planning, or init.
+- `validate` checks the file using file/built-in defaults, without merging config defaults. `init` and `validate` work independently of the local config. `plan` and `run` (including dry runs) require readable, parseable config when present.
 - AirPlay `play` searches for a query and selects the best match only when that step runs; a `playlistId` is checked for existence instead. Both lookups happen before that step changes outputs, volume, or shuffle; a failed lookup leaves earlier completed steps in place. Without default rooms, it leaves current outputs unchanged and skips default volume. Native `play` resolves a playlist ID to a name at execution time and ignores volume/shuffle defaults.
 - AirPlay `volume.set` with no step or default rooms infers the currently selected outputs when it executes, so an earlier `out.set` can affect it. Planning does not fill in those rooms.
 - Native mappings are captured from config when the plan is compiled, but required rooms and mappings are checked only at the relevant execution step. A missing mapping can fail after earlier steps have succeeded.

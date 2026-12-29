@@ -206,7 +206,7 @@ func cmdStatus(ctx context.Context, args []string) {
 		die(err)
 	}
 	watch := time.Duration(0)
-	if watchRaw := strings.TrimSpace(flags.string("watch")); watchRaw != "" {
+	if watchRaw := strings.TrimSpace(flags.string("watch")); flags.has("watch") {
 		parsed, parseErr := time.ParseDuration(watchRaw)
 		if parseErr != nil {
 			die(usageErrf("invalid --watch %q (expected duration like 1s)", watchRaw))

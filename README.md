@@ -246,6 +246,7 @@ there are none. A failed observation writes a status with `ok=false` to stdout
 and an error to stderr, then exits. `status` and `now` allow 30 seconds per read.
 With `--watch`, both continue until Ctrl-C or an error.
 
+`devices` and `out list` work without loading config.json. `out set` still reads your defaults.
 `devices --json` and `out list --json` return `[]` when no devices are found.
 Scripts that previously checked for `null` should check the array length.
 Add `--include-network` to include available network addresses.
@@ -411,7 +412,7 @@ This writes `config.json` under your macOS user config dir (typically
 AirPlay backend, empty default rooms, no default playlist or volume, and empty
 alias and native Shortcut mappings. Setup uses the same initial configuration.
 
-`config-init` leaves an existing config untouched. New config files are created with
+`config-init` reports whether it created the file or left an existing config unchanged. A directory at the config path is an error. New config files are created with
 `0600` permissions; updates preserve existing file permissions. Config persistence
 failures from `config-init`, `setup`, and `config set` use exit code `3`
 (`CONFIG_ERROR` in JSON error output).
@@ -748,6 +749,8 @@ This tool is macOS-only (it relies on `osascript` + Music.app, and optionally `s
 ### Automation (v1 design)
 
 Start with the [user quickstart](docs/automation/quickstart-user.md) or [agent quickstart](docs/automation/quickstart-agent.md). See the [CLI specification](docs/automation-v1-cli-spec.md) and [troubleshooting guide](docs/automation/troubleshooting.md).
+
+`automation init` and `automation validate` work even if config.json is malformed. Planning and execution still load your saved defaults.
 
 Preview a routine from stdin with `homepodctl plan automation run -f - --json < routine.yaml`.
 The wrapper returns the dry run under `plan`. A failed child exits through the wrapper with code 1.

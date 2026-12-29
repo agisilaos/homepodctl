@@ -43,7 +43,7 @@ func cmdTUI(ctx context.Context, args []string) {
 	}
 
 	refresh := defaultTUIRefresh
-	if value := flags.string("refresh"); value != "" {
+	if value := flags.string("refresh"); flags.has("refresh") {
 		refresh, err = time.ParseDuration(value)
 		if err != nil {
 			die(usageErrf("invalid --refresh %q (expected duration like 1s)", value))
