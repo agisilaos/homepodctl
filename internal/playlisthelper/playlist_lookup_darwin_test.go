@@ -20,24 +20,25 @@ func TestLookupRequest(t *testing.T) {
 	}
 }
 
-func TestLookupInvalidUTF8(t *testing.T) {
-	a := appleEvents{
-		build:   func(uint32, uint32, uint32, string, int, int16, int32, *aeDesc, uintptr, string) int32 { return 0 },
-		send:    func(*aeDesc, *aeDesc, int32, int) int32 { return 0 },
-		dispose: func(*aeDesc) int16 { return 0 },
-		param: func(_ *aeDesc, key, _ uint32, _ *aeDesc) int16 {
-			if key == fourCC("errn") {
-				return -1701
+func TestLookupDescriptorResults(t *testing.T) {
+	for _, tc := range []struct {
+		label string
+		count int
+		data  string
+		code  int32
+	}{
+		{"invalid UTF-8", 1, "\xff", -1700},
+		{"not found", 0, "", -1728},
+		{"ambiguous", 2, "", -1700},
+		{"preserve exact text", 1, "  Νύχτα\t🎵\n", 0},
+	} {
+		t.Run(tc.label, func(t *testing.T) {
+			a := fixtureEvents(tc.count)
+			fixtureBytes(a, []byte(tc.data))
+			names, status := a.lookupPlaylist("0123456789ABCDEF")
+			if status != tc.code || status != 0 && names != nil || status == 0 && (len(names) != 1 || names[0] != tc.data) {
+				t.Fatal(names, status)
 			}
-			return 0
-		},
-		count: func(_ *aeDesc, n *int) int16 { *n = 1; return 0 },
-		nth:   func(*aeDesc, int, uint32, *uint32, *aeDesc) int16 { return 0 },
-		size:  func(*aeDesc) int { return 1 },
-		data:  func(_ *aeDesc, b *byte, _ int) int16 { *b = 0xff; return 0 },
-	}
-	names, status := a.lookupPlaylist("0123456789ABCDEF")
-	if names != nil || status != -1700 {
-		t.Fatalf("invalid text should trigger fallback, got %q (%d)", names, status)
+		})
 	}
 }

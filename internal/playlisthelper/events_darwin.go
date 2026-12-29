@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"runtime"
 	"strconv"
@@ -67,51 +68,63 @@ func parseRequest(id string) (helperRequest, bool) {
 // Serve handles private requests until the parent closes stdin.
 func Serve() int {
 	runtime.LockOSThread()
-	api, loadErr := loadAppleEvents()
-	requests := bufio.NewScanner(os.Stdin)
-	enc := json.NewEncoder(os.Stdout)
+	api, err := loadAppleEvents()
+	if err != nil {
+		return serveRequests(os.Stdin, os.Stdout, nil)
+	}
+	return serveRequests(os.Stdin, os.Stdout, api.read)
+}
+
+func (a *appleEvents) read(req helperRequest) (any, int32) {
+	switch req.operation {
+	case lookupName:
+		return a.lookupPlaylist(req.playlistID)
+	case nowPlaying:
+		return readPlayer(a.media, a.controls)
+	case listDevices:
+		return readProperties(a, deviceProperties, a.device)
+	case listPlaylists:
+		return readProperties(a, playlistProperties, a.playlist)
+	default:
+		return nil, -1700
+	}
+}
+
+func serveRequests(in io.Reader, out io.Writer, read func(helperRequest) (any, int32)) int {
+	requests := bufio.NewScanner(in)
+	replies := bufio.NewWriter(out)
+	enc := json.NewEncoder(replies)
 	for requests.Scan() {
 		id := requests.Text()
 		req, ok := parseRequest(id)
 		if !ok {
 			return 1
 		}
-		if _, err := fmt.Fprintf(os.Stdout, "%s ", id); err != nil {
+		if _, err := fmt.Fprintf(replies, "%s ", id); err != nil {
 			return 1
 		}
-		if loadErr != nil {
-			if _, err := fmt.Fprintln(os.Stdout, "!unsupported"); err != nil {
-				return 1
+		// A nil reader means CoreServices was unavailable at startup.
+		var err error
+		if read == nil {
+			_, err = fmt.Fprintln(replies, "!unsupported")
+		} else {
+			rows, status := read(req)
+			switch {
+			case req.operation == nowPlaying && status == playerChanged:
+				_, err = fmt.Fprintln(replies, "!changed")
+			case status != 0:
+				_, err = fmt.Fprintf(replies, "!%d\n", status)
+			default:
+				err = enc.Encode(rows)
 			}
-			continue
 		}
-		var rows any
-		var status int32
-		switch req.operation {
-		case lookupName:
-			rows, status = api.lookupPlaylist(req.playlistID)
-		case nowPlaying:
-			rows, status = readPlayer(api.media, api.controls)
-		case listDevices:
-			rows, status = readProperties(api, deviceProperties, api.device)
-		case listPlaylists:
-			rows, status = readProperties(api, playlistProperties, api.playlist)
-		}
-		if req.operation == nowPlaying && status == playerChanged {
-			if _, err := fmt.Fprintln(os.Stdout, "!changed"); err != nil {
-				return 1
-			}
-			continue
-		}
-		if status != 0 {
-			if _, err := fmt.Fprintf(os.Stdout, "!%d\n", status); err != nil {
-				return 1
-			}
-			continue
-		}
-		if err := enc.Encode(rows); err != nil {
+		// The parent waits for a complete line before sending its next request.
+		if err != nil || replies.Flush() != nil {
 			return 1
 		}
+	}
+	if requests.Err() != nil {
+		return 1
 	}
 	return 0
 }
@@ -192,6 +205,9 @@ func readProperties[T any](a *appleEvents, query string, decode func(*aeDesc) (T
 	if e := a.count(&rows, &n); e != 0 {
 		return nil, int32(e)
 	}
+	if n < 0 {
+		return nil, -1700
+	}
 	result := make([]T, n)
 	for i := range result {
 		row, e := readRow(a, &rows, i+1, decode)
@@ -214,26 +230,48 @@ func readRow[T any](a *appleEvents, rows *aeDesc, index int, decode func(*aeDesc
 }
 
 func (a *appleEvents) playlist(row *aeDesc) (playlist, int16) {
-	id, e := a.field(row, "pPIS", "utf8")
+	return decodePlaylist(func(key, kind string) ([]byte, int16) { return a.field(row, key, kind) })
+}
+
+type propertyReader func(string, string) ([]byte, int16)
+
+func textProperty(field propertyReader, key string) (string, int16) {
+	b, e := field(key, "utf8")
+	if e != 0 {
+		return "", e
+	}
+	return string(b), 0
+}
+
+func boolProperty(field propertyReader, key string) (bool, int16) {
+	b, e := field(key, "bool")
+	if e != 0 {
+		return false, e
+	}
+	if len(b) != 1 {
+		return false, -1700
+	}
+	return b[0] != 0, 0
+}
+
+func decodePlaylist(field propertyReader) (playlist, int16) {
+	id, e := textProperty(field, "pPIS")
 	if e != 0 {
 		return playlist{}, e
 	}
-	name, e := a.field(row, "pnam", "utf8")
+	name, e := textProperty(field, "pnam")
 	if e != 0 {
 		return playlist{}, e
 	}
-	smart, e := a.field(row, "pSmt", "bool")
+	smart, e := boolProperty(field, "pSmt")
 	if e != 0 {
 		return playlist{}, e
 	}
-	genius, e := a.field(row, "pGns", "bool")
+	genius, e := boolProperty(field, "pGns")
 	if e != 0 {
 		return playlist{}, e
 	}
-	if len(smart) != 1 || len(genius) != 1 {
-		return playlist{}, -1700
-	}
-	return playlist{PersistentID: string(id), Name: string(name), Smart: smart[0] != 0, Genius: genius[0] != 0}, 0
+	return playlist{PersistentID: id, Name: name, Smart: smart, Genius: genius}, 0
 }
 
 func (a *appleEvents) field(row *aeDesc, key, kind string) ([]byte, int16) {
@@ -246,7 +284,11 @@ func (a *appleEvents) field(row *aeDesc, key, kind string) ([]byte, int16) {
 }
 
 func (a *appleEvents) bytes(d *aeDesc) ([]byte, int16) {
-	b := make([]byte, a.size(d))
+	size := a.size(d)
+	if size < 0 {
+		return nil, -1700
+	}
+	b := make([]byte, size)
 	if len(b) == 0 {
 		return b, 0
 	}

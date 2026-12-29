@@ -403,3 +403,29 @@ func TestLiveBenchmarkRejectsFallback(t *testing.T) {
 		}
 	}
 }
+
+func TestReaderStatusDependsOnOperation(t *testing.T) {
+	for _, tc := range []struct {
+		label          string
+		op             readOperation
+		status, detail string
+		fallback       bool
+	}{
+		{"playlist record failure", readPlaylists, "-1700", "playlist read failed (-1700)", false},
+		{"unknown player property", readPlayer, "-1700", "", true},
+		{"device dictionary", readDevices, "-1700", "", true},
+		{"lookup dictionary", lookupPlaylist, "-1700", "", true},
+		{"missing lookup", lookupPlaylist, "-1728", "Can't get user playlist", false},
+		{"player timeout", readPlayer, "-1712", "AppleEvent timed out", false},
+		{"library timeout", readPlaylists, "-1712", "AppleEvent timed out", false},
+		{"unexpected device status", readDevices, "-12345", "device read failed (-12345)", false},
+	} {
+		t.Run(tc.label, func(t *testing.T) {
+			fakeLibrary(t, `while read -r request; do echo "$request" '!`+tc.status+`'; done`)
+			data, err := musicReader.read(t.Context(), readRequest{operation: tc.op, playlistID: "0123456789ABCDEF"}, nil)
+			if err == nil || errors.Is(err, errUseScript) != tc.fallback || !strings.Contains(string(data), tc.detail) {
+				t.Fatalf("reply=%q error=%v", data, err)
+			}
+		})
+	}
+}

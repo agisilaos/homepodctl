@@ -25,7 +25,7 @@ func (a *appleEvents) device(row *aeDesc) (device, int16) {
 	return decodeDevice(func(key, kind string) ([]byte, int16) { return a.field(row, key, kind) })
 }
 
-func decodeDevice(field func(string, string) ([]byte, int16)) (device, int16) {
+func decodeDevice(field propertyReader) (device, int16) {
 	var d device
 	kind, e := field("pKnd", "enum")
 	if e != 0 {
@@ -38,17 +38,17 @@ func decodeDevice(field func(string, string) ([]byte, int16)) (device, int16) {
 	if d.Kind == "" {
 		return d, -1700
 	}
-	name, e := field("pnam", "utf8")
+	name, e := textProperty(field, "pnam")
 	if e != 0 {
 		return d, e
 	}
-	d.Name = string(name)
-	id, e := field("pPIS", "utf8")
+	d.Name = name
+	id, e := textProperty(field, "pPIS")
 	if e != 0 {
 		return d, e
 	}
-	d.PersistentID = string(id)
-	address, e := field("pMAC", "utf8")
+	d.PersistentID = id
+	address, e := textProperty(field, "pMAC")
 	// Music omits the local computer's address from pALL. Preserve the
 	// text returned by the existing "network address ... as text" script.
 	if e == -1701 && d.Kind == "computer" {
@@ -56,7 +56,7 @@ func decodeDevice(field func(string, string) ([]byte, int16)) (device, int16) {
 	} else if e != 0 {
 		return d, e
 	} else {
-		d.NetworkAddress = string(address)
+		d.NetworkAddress = address
 	}
 	volume, e := field("pVol", "long")
 	if e != 0 {
@@ -70,14 +70,11 @@ func decodeDevice(field func(string, string) ([]byte, int16)) (device, int16) {
 		key string
 		dst *bool
 	}{{"pAva", &d.Available}, {"selc", &d.Selected}, {"pAct", &d.Active}} {
-		b, e := field(flag.key, "bool")
+		value, e := boolProperty(field, flag.key)
 		if e != 0 {
 			return d, e
 		}
-		if len(b) != 1 {
-			return d, -1700
-		}
-		*flag.dst = b[0] != 0
+		*flag.dst = value
 	}
 	return d, 0
 }

@@ -272,7 +272,8 @@ Now Playing, AirPlay discovery, playlist listing, fuzzy search and playlist
 lookup by persistent ID read Music.app on every request. They share a private
 helper until the CLI process exits. For a 16-digit hexadecimal ID, the helper
 asks Music directly for the matching playlist name.
-The helper doesn’t cache results. Now Playing compares track and playlist
+The helper doesn’t cache results. See the [Music reader guide](docs/music-reader.md)
+for response handling and fixture tests. Now Playing compares track and playlist
 details before and after reading player controls. If the details differ,
 it retries once and returns an error if they still differ. If Music needs
 to launch or a native property is unsupported, the CLI can use AppleScript

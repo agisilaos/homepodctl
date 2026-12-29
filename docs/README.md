@@ -26,6 +26,7 @@
 ## Development
 
 - [Task sessions and landing](agents/landing.md)
+- [Music reader protocol and offline tests](music-reader.md)
 
 ## Release
 

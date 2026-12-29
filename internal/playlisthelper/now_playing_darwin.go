@@ -79,17 +79,15 @@ func (a *appleEvents) media() (mediaInfo, int32) {
 	return v, 0
 }
 
-type propertyReader func(string, string) ([]byte, int16)
-
 func optionalText(field propertyReader, key string, dst *string) int16 {
-	b, e := field(key, "utf8")
+	value, e := textProperty(field, key)
 	if e == -1701 {
 		return 0
 	}
 	if e != 0 {
 		return e
 	}
-	*dst = string(b)
+	*dst = value
 	return 0
 }
 
@@ -114,8 +112,9 @@ func decodeTrack(v *mediaInfo, field propertyReader) int16 {
 	if len(b) != 4 {
 		return -1700
 	}
-	v.Duration = float64(math.Float32frombits(binary.NativeEndian.Uint32(b)))
-	if math.IsNaN(v.Duration) || math.IsInf(v.Duration, 0) {
+	var valid bool
+	v.Duration, valid = playerSeconds(binary.NativeEndian.Uint32(b))
+	if !valid {
 		return -1700
 	}
 	return 0
@@ -150,28 +149,38 @@ func (a *appleEvents) scalar(key, kind string) (uint32, int32) {
 }
 
 func (a *appleEvents) controls() (playerControls, int32) {
+	return decodeControls(a.scalar)
+}
+
+func playerSeconds(bits uint32) (float64, bool) {
+	value := float64(math.Float32frombits(bits))
+	return value, !math.IsNaN(value) && !math.IsInf(value, 0)
+}
+
+func decodeControls(read func(string, string) (uint32, int32)) (playerControls, int32) {
 	var v playerControls
-	repeat, e := a.scalar("pRpt", "enum")
+	repeat, e := read("pRpt", "enum")
 	if e != 0 {
 		return v, e
 	}
-	shuffle, e := a.scalar("pShE", "bool")
+	shuffle, e := read("pShE", "bool")
 	if e != 0 {
 		return v, e
 	}
-	state, e := a.scalar("pPlS", "enum")
+	state, e := read("pPlS", "enum")
 	if e != 0 {
 		return v, e
 	}
-	pos, e := a.scalar("pPos", "sing")
+	pos, e := read("pPos", "sing")
 	if e != 0 {
 		return v, e
 	}
 	v.State = states[state]
 	v.Repeat = repeats[repeat]
 	v.Shuffle = shuffle != 0
-	v.Position = float64(math.Float32frombits(pos))
-	if v.State == "" || v.Repeat == "" || math.IsNaN(v.Position) || math.IsInf(v.Position, 0) {
+	var valid bool
+	v.Position, valid = playerSeconds(pos)
+	if v.State == "" || v.Repeat == "" || !valid {
 		return v, -1700
 	}
 	return v, 0
