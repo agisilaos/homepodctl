@@ -83,10 +83,7 @@ func compileAutomationPlan(cfg *native.Config, doc *automationFile) (resolvedAut
 	if cfg != nil {
 		// Snapshot mappings without checking preconditions: a missing mapping must
 		// still fail at its step, after any earlier steps have executed.
-		plan.nativeConfig = &native.Config{Native: native.NativeConfig{
-			Playlists:       cloneAutomationMappings(cfg.Native.Playlists),
-			VolumeShortcuts: cloneAutomationMappings(cfg.Native.VolumeShortcuts),
-		}}
+		plan.nativeConfig = &native.Config{}
 	}
 	for _, st := range doc.Steps {
 		var payload automationStepPayload
@@ -104,6 +101,10 @@ func compileAutomationPlan(cfg *native.Config, doc *automationFile) (resolvedAut
 			}
 			if play.Backend == "native" {
 				play.Query = strings.TrimSpace(play.Query)
+				if cfg != nil {
+					saved := &plan.nativeConfig.Native
+					saved.Playlists = snapshotRoomMappings(saved.Playlists, cfg.Native.Playlists, play.Rooms)
+				}
 			}
 			if play.Backend == "airplay" {
 				play.Shuffle = cloneAutomationValue(defaults.Shuffle)
@@ -116,6 +117,10 @@ func compileAutomationPlan(cfg *native.Config, doc *automationFile) (resolvedAut
 			rooms := st.Rooms
 			if len(rooms) == 0 {
 				rooms = defaults.Rooms
+			}
+			if cfg != nil && defaults.Backend == "native" {
+				saved := &plan.nativeConfig.Native
+				saved.VolumeShortcuts = snapshotRoomMappings(saved.VolumeShortcuts, cfg.Native.VolumeShortcuts, rooms)
 			}
 			payload = automationVolumeSet{
 				Backend: defaults.Backend, Value: *st.Value,
@@ -174,10 +179,20 @@ func cloneAutomationValue[T any](value *T) *T {
 	return &copy
 }
 
-func cloneAutomationMappings(in map[string]map[string]string) map[string]map[string]string {
-	out := maps.Clone(in)
-	for room, mappings := range out {
-		out[room] = maps.Clone(mappings)
+// Keep a whole room's mappings because playlist IDs resolve to names at execution.
+func snapshotRoomMappings(saved, source map[string]map[string]string, rooms []string) map[string]map[string]string {
+	for _, room := range rooms {
+		if _, copied := saved[room]; copied {
+			continue
+		}
+		mappings, ok := source[room]
+		if !ok {
+			continue
+		}
+		if saved == nil {
+			saved = make(map[string]map[string]string)
+		}
+		saved[room] = maps.Clone(mappings)
 	}
-	return out
+	return saved
 }
