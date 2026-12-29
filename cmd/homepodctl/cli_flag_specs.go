@@ -1,6 +1,9 @@
 package main
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 type flagKind uint8
 
@@ -85,10 +88,12 @@ type flagToken struct {
 	count int
 }
 
+func helpToken(arg string) bool { return arg == "-h" || arg == "--help" }
+
 func readFlag(spec commandFlagSpec, args []string) (flagToken, error) {
 	arg := args[0]
 	token := flagToken{count: 1}
-	if arg == "-h" || arg == "--help" {
+	if helpToken(arg) {
 		token.name = "help"
 		return token, nil
 	}
@@ -148,14 +153,14 @@ func hasOfflineHelp(command string) bool {
 }
 
 func wantsOfflineHelp(command string, args []string) bool {
-	if !hasOfflineHelp(command) {
+	if !hasOfflineHelp(command) || !slices.ContainsFunc(args, helpToken) {
 		return false
 	}
 	leaf, tail := commandLeaf(command, args)
 	if _, known := commandFlagSpecs[leaf]; !known {
 		if _, alias := commandFlagAliases[leaf]; !alias {
 			// A group without a subcommand only accepts a leading help flag.
-			return leaf == command && len(args) > 0 && (args[0] == "--help" || args[0] == "-h")
+			return leaf == command && len(args) > 0 && helpToken(args[0])
 		}
 	}
 	_, _, help, err := parseCommandArgs(leaf, tail)
@@ -180,7 +185,7 @@ func parseArgs(command string, args []string) (parsedArgs, []string, error) {
 
 func parseCommandArgs(command string, args []string) (parsedArgs, []string, bool, error) {
 	spec := flagsForCommand(command)
-	out := parsedArgs{kv: make(map[string][]string)}
+	var out parsedArgs
 	var positionals []string
 	for i := 0; i < len(args); {
 		arg := args[i]
@@ -203,6 +208,9 @@ func parseCommandArgs(command string, args []string) (parsedArgs, []string, bool
 		}
 		if token.name == "help" {
 			return out, positionals, true, nil
+		}
+		if out.kv == nil {
+			out.kv = make(map[string][]string)
 		}
 		out.kv[token.name] = append(out.kv[token.name], token.value)
 		i += token.count

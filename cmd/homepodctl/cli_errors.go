@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/agisilaos/homepodctl/internal/music"
@@ -63,6 +64,13 @@ func emitAndExit(err error) {
 // Detect output intent even when argument validation will fail. Unknown options
 // own no following value; known options use exactly the command parser's rules.
 func wantsJSONErrors(args []string) bool {
+	// A prefix is only a reason to run the full parser. A value or a
+	// literal suffix that looks like a flag must not decide output mode.
+	if !slices.ContainsFunc(args, func(arg string) bool {
+		return strings.HasPrefix(arg, "--json") || strings.HasPrefix(arg, "-json")
+	}) {
+		return false
+	}
 	jsonOut := false
 	for i := 0; i < len(args); {
 		arg := args[i]
@@ -104,12 +112,14 @@ func commandJSONErrors(spec commandFlagSpec, args []string, jsonOut bool) bool {
 	return jsonOut
 }
 
+var jsonOnlyFlags = map[string]flagKind{"json": boolFlag}
+
 func readErrorModeFlag(spec commandFlagSpec, args []string) (flagToken, error) {
 	// Even an unsupported --json can request a machine-readable usage error.
 	if _, supported := spec.flags["json"]; !supported {
 		name, _, _ := strings.Cut(args[0], "=")
 		if name == "--json" || (spec.legacySyntax && name == "-json") {
-			spec.flags = map[string]flagKind{"json": boolFlag}
+			spec.flags = jsonOnlyFlags
 		}
 	}
 	return readFlag(spec, args)

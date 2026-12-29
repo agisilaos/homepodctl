@@ -15,7 +15,7 @@ type schemaIndex struct {
 	Schemas []string `json:"schemas"`
 }
 
-func schemaNames() []string { return sortedKeys(cliSchemas) }
+func schemaNames() []string { return sortedKeys(cliSchemas()) }
 
 func cmdSchema(args []string) {
 	flags, pos, err := parseArgs("schema", args)
@@ -44,7 +44,7 @@ func cmdSchema(args []string) {
 	}
 
 	name := strings.TrimSpace(pos[0])
-	schema, ok := cliSchemas[name]
+	schema, ok := cliSchemas()[name]
 	if !ok {
 		die(usageErrf("unknown schema %q (expected %s)", name, strings.Join(schemaNames(), ", ")))
 	}

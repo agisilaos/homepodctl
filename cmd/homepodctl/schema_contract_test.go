@@ -102,7 +102,7 @@ func TestSchemasDescribeReceipts(t *testing.T) {
 	samples["automation-init"] = []any{init}
 	for name, receipts := range samples {
 		t.Run(name, func(t *testing.T) {
-			schema := decodeWire(t, cliSchemas[name])
+			schema := decodeWire(t, cliSchemas()[name])
 			for _, receipt := range receipts {
 				checkWireFields(t, name, schema, decodeWire(t, receipt))
 			}

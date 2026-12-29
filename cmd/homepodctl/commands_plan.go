@@ -63,7 +63,7 @@ func scanPlanArgs(args []string, jsonOut, tolerateErrors bool) (bool, []string, 
 			}
 			break
 		}
-		if arg == "-h" || arg == "--help" {
+		if helpToken(arg) {
 			if !tolerateErrors {
 				return false, nil, usageErrf(planUsage)
 			}

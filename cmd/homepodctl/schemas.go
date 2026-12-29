@@ -3,6 +3,7 @@ package main
 import (
 	"maps"
 	"strings"
+	"sync"
 )
 
 // Schemas describe output on the wire. Optional fields stay optional, and
@@ -23,7 +24,8 @@ func nullableArray(items shape) shape {
 	return shape{"type": []string{"array", "null"}, "items": items}
 }
 
-var cliSchemas = outputSchemas()
+// The registry is read-only. Most invocations never need the schema trees.
+var cliSchemas = sync.OnceValue(outputSchemas)
 
 func outputSchemas() map[string]shape {
 	text := shape{"type": "string"}
