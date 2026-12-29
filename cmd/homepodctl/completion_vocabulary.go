@@ -74,7 +74,8 @@ func newCompletionVocabulary(values completionValues) completionVocabulary {
 	v := completionVocabulary{groups: map[string][]string{
 		"aliases": values.aliases, "rooms": values.rooms, "playlists": values.playlists,
 		"presets": automationPresetNames(), "schemas": schemaNames(), "backends": {"airplay", "native"},
-		"shells": {"bash", "zsh", "fish"}, "booleans": {"true", "false"},
+		"defaults": {"defaults.backend", "defaults.playlistId", "defaults.rooms", "defaults.shuffle", "defaults.volume"},
+		"shells":   {"bash", "zsh", "fish"}, "booleans": {"true", "false"},
 	}}
 	paths := make(map[string]bool)
 	for name := range commandFlagSpecs {
@@ -146,6 +147,8 @@ func newCompletionVocabulary(values completionValues) completionVocabulary {
 		switch leaf {
 		case "help":
 			c.positional, c.stop = "commands", true
+		case "config get", "config set":
+			c.positional = "defaults"
 		case "schema":
 			c.positional = "schemas"
 		case "run":

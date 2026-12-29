@@ -569,6 +569,10 @@ homepodctl doctor --json
 
 Bash, Zsh, and Fish completions share command-specific flags, supported subcommands and `plan` targets, and known values such as rooms, playlists, presets, schema names, and backends. Canonical long options and explicit short aliases are suggested; legacy single-dash names remain accepted without being suggested.
 
+For `config get` and `config set`, type `defaults.` and press Tab to complete the
+first path. These five built-in keys need no saved configuration. After a
+`config set` path, values stay literal, even if they look like flags.
+
 Configuration values are captured when the script is generated, so regenerate or reinstall completions after updating the CLI or configuration. Pressing Tab does not launch `homepodctl` or call a backend.
 
 Generate shell completions:

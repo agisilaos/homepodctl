@@ -30,6 +30,12 @@ R11 provides command-specific flag specifications. R12 uses those specifications
 - New filesystem completion, config-key inventories, richer multiword playlist matching, duplicate-flag suppression, mutually exclusive selector filtering, and backend-dependent filtering are outside this change.
 - Completion remains self-contained: configuration candidates are captured when the script is generated, and pressing Tab does not launch homepodctl or call a backend. Regenerate installed scripts after changes to the CLI or configuration.
 
+## Subsequent addition
+
+The first positional argument of `config get` and `config set` now offers the
+five static `defaults.*` paths. This adds no alias names or native mapping keys
+to the generated scripts. Flag suggestions remain available with a dash prefix.
+
 ## Verification
 
 Behavior tests run generated scripts in Bash, Zsh, and Fish and compare candidate sets for every command's flags plus nested paths, aliases, values, literal tails, and rejected suggestions. Zsh's `compadd` boundary is captured by the test harness; Fish uses `complete -C`. Separate hostile-value tests retain coverage for quoting, whitespace, substitutions, and duplicate candidates. A Bash PTY test presses Tab and Enter against an inert command to verify that Readline inserts one literal argument, including quoted prefixes, assignments, and names that also exist as directories. Generated snapshots and shell syntax checks cover the emitted scripts.

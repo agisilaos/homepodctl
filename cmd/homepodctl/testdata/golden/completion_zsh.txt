@@ -92,7 +92,7 @@ _homepodctl_context() {
       boolean_flags=('--json')
       terminal=('--help' '-h')
       children=()
-      positional='' start=0 repeat=0 stop=0 legacy=0 literal=0 ;;
+      positional='defaults' start=0 repeat=0 stop=0 legacy=0 literal=0 ;;
     'config set')
       options=('--help' '-h')
       value_flags=()
@@ -100,7 +100,7 @@ _homepodctl_context() {
       boolean_flags=()
       terminal=('--help' '-h')
       children=()
-      positional='' start=0 repeat=0 stop=0 legacy=1 literal=1 ;;
+      positional='defaults' start=0 repeat=0 stop=0 legacy=1 literal=1 ;;
     'config validate')
       options=('--help' '--json' '-h')
       value_flags=()
@@ -497,6 +497,7 @@ _homepodctl_values() {
     'children:plan out') candidates=('set'); descriptions=('') ;;
     'children:root') candidates=('aliases' 'automation' 'completion' 'config' 'config-init' 'devices' 'doctor' 'help' 'native-run' 'next' 'now' 'out' 'pause' 'plan' 'play' 'playlists' 'prev' 'run' 'schema' 'setup' 'status' 'stop' 'tui' 'version' 'vol' 'volume'); descriptions=('List aliases' 'Run automation routines' 'Generate shell completion' 'Inspect/update config' 'Write starter config' 'List devices' 'Run diagnostics' 'Show help' 'Run shortcut' 'Next track' 'Alias of status' 'Manage outputs' 'Pause playback' 'Preview command execution' 'Play playlist' 'List playlists' 'Previous track' 'Run alias' 'Show JSON schemas' 'Onboard and verify environment' 'Show playback, route, and backend status' 'Stop playback' 'Interactive Music/AirPlay dashboard (Preview)' 'Show version' 'Set volume' 'Set volume') ;;
     'commands') candidates=('aliases' 'automation' 'completion' 'config' 'config-init' 'devices' 'doctor' 'help' 'native-run' 'next' 'now' 'out' 'pause' 'plan' 'play' 'playlists' 'prev' 'run' 'schema' 'setup' 'status' 'stop' 'tui' 'version' 'vol' 'volume'); descriptions=('List aliases' 'Run automation routines' 'Generate shell completion' 'Inspect/update config' 'Write starter config' 'List devices' 'Run diagnostics' 'Show help' 'Run shortcut' 'Next track' 'Alias of status' 'Manage outputs' 'Pause playback' 'Preview command execution' 'Play playlist' 'List playlists' 'Previous track' 'Run alias' 'Show JSON schemas' 'Onboard and verify environment' 'Show playback, route, and backend status' 'Stop playback' 'Interactive Music/AirPlay dashboard (Preview)' 'Show version' 'Set volume' 'Set volume') ;;
+    'defaults') candidates=('defaults.backend' 'defaults.playlistId' 'defaults.rooms' 'defaults.shuffle' 'defaults.volume'); descriptions=() ;;
     'inline:--backend') candidates=('--backend=airplay' '--backend=native'); descriptions=() ;;
     'inline:--choose') candidates=('--choose=true' '--choose=false'); descriptions=() ;;
     'inline:--dry-run') candidates=('--dry-run=true' '--dry-run=false'); descriptions=() ;;

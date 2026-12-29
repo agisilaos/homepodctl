@@ -6,9 +6,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/agisilaos/homepodctl/internal/native"
 )
 
 func TestCompletionFlagParity(t *testing.T) {
@@ -30,6 +34,23 @@ func TestCompletionFlagParity(t *testing.T) {
 			words := append([]string{"homepodctl"}, strings.Fields(command)...)
 			assertCompletionParity(t, append(words, "-"), want)
 		})
+	}
+}
+
+func TestCompletionDefaultKeys(t *testing.T) {
+	var want []string
+	fields := reflect.TypeFor[native.DefaultsConfig]()
+	for i := range fields.NumField() {
+		field, _, _ := strings.Cut(fields.Field(i).Tag.Get("json"), ",")
+		key := "defaults." + field
+		if _, err := getConfigPathValue(&native.Config{}, key); err != nil {
+			t.Errorf("%s: %v", key, err)
+		}
+		want = append(want, key)
+	}
+	slices.Sort(want)
+	if got := newCompletionVocabulary(completionValues{}).groups["defaults"]; !slices.Equal(got, want) {
+		t.Errorf("defaults paths = %v, want %v", got, want)
 	}
 }
 
@@ -79,6 +100,11 @@ func TestCompletionContextParity(t *testing.T) {
 		{"install path consumed", []string{"completion", "install", "--path", "/tmp", ""}, strings.Fields("bash fish zsh")},
 		{"no file candidates", []string{"completion", "install", "bash", "--path", ""}, nil},
 		{"install path flag", []string{"completion", "install", "bash", "--p"}, []string{"--path"}},
+		{"config get paths", []string{"config", "get", ""}, strings.Fields("defaults.backend defaults.playlistId defaults.rooms defaults.shuffle defaults.volume")},
+		{"config set prefix", []string{"config", "set", "defaults.p"}, []string{"defaults.playlistId"}},
+		{"config get after boolean", []string{"config", "get", "--json", "defaults.v"}, []string{"defaults.volume"}},
+		{"config get key consumed", []string{"config", "get", "defaults.rooms", "defaults."}, nil},
+		{"config set after flag-like data", []string{"config", "set", "aliases.mix.playlist", "--help", "defaults."}, nil},
 		{"config literal tail", []string{"config", "set", "defaults.rooms", "--"}, nil},
 		{"delimiter ends flags", []string{"play", "--", "--c"}, nil},
 		{"delimiter keeps positionals", []string{"play", "--", ""}, []string{"Morning Mix", "Quiet"}},
