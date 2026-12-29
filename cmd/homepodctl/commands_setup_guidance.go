@@ -5,35 +5,80 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/agisilaos/homepodctl/internal/music"
 	"github.com/agisilaos/homepodctl/internal/native"
 )
 
-// setupPlaylistSuggestions returns a bounded, stable selection without changing
-// the discovery result. A playlist needs both its display name and persistent ID
-// to be useful in setup's suggested commands.
+// setupPlaylistSuggestions keeps the first three usable playlists in display
+// order. Scanning backwards favors newest-first numbered series. Insert
+// before equal entries so ties still follow the original discovery order.
 func setupPlaylistSuggestions(playlists []music.UserPlaylist) []music.UserPlaylist {
-	valid := make([]music.UserPlaylist, 0, len(playlists))
-	for _, playlist := range playlists {
-		if usableSetupPlaylist(playlist) {
-			valid = append(valid, playlist)
+	const limit = 3
+	best := make([]music.UserPlaylist, 0, limit)
+	for i := len(playlists) - 1; i >= 0; i-- {
+		p := &playlists[i]
+		if len(best) == limit && suggestionAfter(p, &best[limit-1]) {
+			continue
 		}
+		if !usableSetupPlaylist(*p) {
+			continue
+		}
+		if len(best) < limit {
+			best = best[:len(best)+1]
+		}
+		pos := len(best) - 1
+		for pos > 0 && !suggestionAfter(p, &best[pos-1]) {
+			best[pos] = best[pos-1]
+			pos--
+		}
+		best[pos] = *p
 	}
-	sort.SliceStable(valid, func(i, j int) bool {
-		left, right := strings.ToLower(valid[i].Name), strings.ToLower(valid[j].Name)
-		if left != right {
-			return left < right
+	return best
+}
+
+// Compare lowercased names without allocating or scanning beyond the first
+// difference. UTF-8 byte order agrees with code point order.
+func suggestionAfter(a, b *music.UserPlaylist) bool {
+	x, y := a.Name, b.Name
+	for len(x) > 0 && len(y) > 0 {
+		c, d := x[0], y[0]
+		if c >= utf8.RuneSelf || d >= utf8.RuneSelf {
+			r, n := utf8.DecodeRuneInString(x)
+			s, m := utf8.DecodeRuneInString(y)
+			if r != s {
+				r, s = unicode.ToLower(r), unicode.ToLower(s)
+				if r != s {
+					return r > s
+				}
+			}
+			x, y = x[n:], y[m:]
+			continue
 		}
-		if valid[i].Name != valid[j].Name {
-			return valid[i].Name < valid[j].Name
+		if c != d {
+			c, d = lowerASCII(c), lowerASCII(d)
+			if c != d {
+				return c > d
+			}
 		}
-		return valid[i].PersistentID < valid[j].PersistentID
-	})
-	if len(valid) > 3 {
-		valid = valid[:3]
+		x, y = x[1:], y[1:]
 	}
-	return valid
+	if len(x) != len(y) {
+		return len(x) > len(y)
+	}
+	if a.Name != b.Name {
+		return a.Name > b.Name
+	}
+	return a.PersistentID > b.PersistentID
+}
+
+func lowerASCII(c byte) byte {
+	if 'A' <= c && c <= 'Z' {
+		return c + ('a' - 'A')
+	}
+	return c
 }
 
 // Use the same discovery snapshot for the JSON report, warnings and commands.
