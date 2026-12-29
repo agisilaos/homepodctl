@@ -624,8 +624,10 @@ See the [automation exit and output contract](docs/automation-v1-cli-spec.md#exi
 
 ## Command cheat sheet
 
-Volume values must be between 0 and 100. A negative `--value` or `--volume`
-is rejected even when the next room name is numeric.
+For `volume` and `vol`, the last `--value` takes precedence over every `--volume`.
+Without `--value`, the last `--volume` supplies the level. With neither flag,
+the first positional argument supplies it. The chosen level must be 0–100.
+A numeric room name cannot replace a negative level.
 
 <details>
 <summary>Look up commands by task</summary>
