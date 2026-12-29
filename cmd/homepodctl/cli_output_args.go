@@ -19,17 +19,19 @@ func writeJSON(v any) {
 }
 
 type actionResult struct {
-	OK         bool              `json:"ok"`
-	Action     string            `json:"action"`
-	DryRun     bool              `json:"dryRun,omitempty"`
-	Backend    string            `json:"backend,omitempty"`
-	Rooms      []string          `json:"rooms,omitempty"`
-	Playlist   string            `json:"playlist,omitempty"`
-	PlaylistID string            `json:"playlistId,omitempty"`
-	Shortcut   string            `json:"shortcut,omitempty"`
-	Volume     *int              `json:"volume,omitempty"`
-	Shuffle    *bool             `json:"shuffle,omitempty"`
-	NowPlaying *music.NowPlaying `json:"nowPlaying,omitempty"`
+	OK                 bool              `json:"ok"`
+	Action             string            `json:"action"`
+	DryRun             bool              `json:"dryRun,omitempty"`
+	Backend            string            `json:"backend,omitempty"`
+	Rooms              []string          `json:"rooms,omitempty"`
+	Playlist           string            `json:"playlist,omitempty"`
+	PlaylistID         string            `json:"playlistId,omitempty"`
+	Shortcut           string            `json:"shortcut,omitempty"`
+	Volume             *int              `json:"volume,omitempty"`
+	Shuffle            *bool             `json:"shuffle,omitempty"`
+	Confirmation       string            `json:"confirmation,omitempty"`
+	ConfirmationReason string            `json:"confirmationReason,omitempty"`
+	NowPlaying         *music.NowPlaying `json:"nowPlaying,omitempty"`
 }
 
 type outputOptions struct {
@@ -72,6 +74,18 @@ func writeActionOutput(action string, jsonOut bool, plainOut bool, out actionRes
 		out.Action = action
 		writeJSON(out)
 		return
+	}
+	switch out.Confirmation {
+	case "unconfirmed":
+		fmt.Fprintf(os.Stderr, "Playback accepted but unconfirmed. %s. Check homepodctl status before retrying.\n", out.ConfirmationReason)
+	case "confirmed":
+		if !quiet && !plainOut {
+			message := "Music confirmed playlist playback"
+			if len(out.Rooms) > 0 {
+				message += " and selected outputs"
+			}
+			fmt.Fprintln(checkedOutput{os.Stdout}, message+".")
+		}
 	}
 	if out.NowPlaying != nil {
 		if quiet && !plainOut {

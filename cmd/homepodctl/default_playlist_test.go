@@ -44,7 +44,7 @@ func TestCmdPlaySavedDefaultAndExplicitOverrides(t *testing.T) {
 								wantCalls = append(wantCalls, "search:"+tc.query)
 								wantID = "A"
 							}
-							wantCalls = append(wantCalls, "outputs:Bedroom", "volume:Bedroom:30", "shuffle:true", "play:"+wantID, "now")
+							wantCalls = append(wantCalls, "outputs:Bedroom", "volume:Bedroom:30", "shuffle:true", "play:"+wantID, "snapshot")
 						} else {
 							wantQuery = "Focus Mix"
 							wantCalls = append(wantCalls, "shortcut:Play Focus")

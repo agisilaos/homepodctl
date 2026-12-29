@@ -45,7 +45,7 @@ func cmdPlay(ctx context.Context, cfg *native.Config, args []string) {
 			die(err)
 		}
 		out.PlaylistID = id
-		out.NowPlaying = bestEffortNowPlaying(ctx)
+		observeAirPlay(ctx, &out)
 	case playNative:
 		name := req.target.value
 		if req.target.kind == playIDTarget {

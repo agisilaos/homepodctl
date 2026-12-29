@@ -77,7 +77,9 @@ func TestAirplayValidatesPlaylistBeforeSettings(t *testing.T) {
 						t.Fatal(err)
 					}
 					want = append(want, "outputs:Bedroom", "volume:Bedroom:30", "shuffle:true", "play:A")
-					if command != "automation" {
+					if command == "play" {
+						want = append(want, "snapshot")
+					} else if command == "alias" {
 						want = append(want, "now")
 					}
 				}

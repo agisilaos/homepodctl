@@ -53,6 +53,10 @@ A Room that Music.app reports as active, distinct from merely being selected or 
 The playback state, track details, and playback route observed at one point in time.
 _Avoid_: Treating a snapshot as independent state reported directly by every Room.
 
+**Playback confirmation**:
+A follow-up observation after Music.app accepts a direct AirPlay play request. Confirmation requires the requested playlist to be playing and any resolved rooms to match the selected outputs.
+_Avoid_: Treating acceptance as confirmation or assuming selected speakers are audible.
+
 **Stale snapshot**:
 The most recent successful now-playing snapshot retained after a later observation failed.
 _Avoid_: Presenting stale state as current without qualification.

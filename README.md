@@ -665,6 +665,25 @@ A numeric room name cannot replace a negative level.
 - **`out set` doesn’t edit config:** it only changes Music.app’s current outputs. Use `setup --choose`, `setup --room "Bedroom"`, or `config set defaults.rooms` to save default rooms.
 - **`play` needs a playlist:** run `setup --choose` to save one, or provide an explicit playlist target. Setup suggestions alone do not save a default playlist.
 
+### Checking AirPlay playback
+
+For direct AirPlay `play`, exit 0 and JSON `ok=true` mean Music accepted the
+request. Check `confirmation` in `play --json` to see what Music reported.
+
+- `confirmed` means Music reported playing the requested playlist ID. If rooms
+  were resolved, including inferred rooms, the selected outputs also matched
+  those names with no extras. Order, capitalization and outer spaces are ignored.
+- `unconfirmed` includes a `confirmationReason` when observation failed or the
+  state differed. Run `homepodctl status` and check the speakers before retrying.
+  Text mode warns on stderr, including with `--quiet` or `--plain`. Plain output
+  keeps its existing columns.
+
+The check has up to two seconds within the command deadline. A mismatch gets
+one more observation after 200 ms. Playback commands run only once. Music
+reports the player and outputs separately. These observations cannot establish
+audibility or continued playback. Native play, previews, aliases and automations
+omit confirmation.
+
 ### Uncertain playback outcomes
 
 Playback writes and configured Shortcuts run once. A timeout or other failure after

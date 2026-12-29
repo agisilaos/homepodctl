@@ -9,6 +9,8 @@ Notes:
   - An explicit query, --playlist, or --playlist-id overrides the default; supply only one form. Blank targets are usage errors.
   - AirPlay searches Music.app user playlists; native uses an exact configured name (or looks up a name by ID).
   - If --room is omitted, homepodctl uses defaults.rooms from config.json; if that is empty it falls back to Music.app’s currently selected AirPlay outputs (airplay backend).
+  - For direct AirPlay play, exit 0 means Music accepted the request. Check JSON confirmation (confirmed or unconfirmed).
+  - Confirmation checks playback, playlist ID and any resolved rooms. Check status and listen before retrying.
   - AirPlay --choose prompts only for multiple matches and requires interactive stdin without --no-input; direct IDs bypass selection.
   - --volume must be 0-100. AirPlay requires resolved rooms for explicit volume; a default volume without rooms is skipped.
   - Native play ignores volume, shuffle, and --choose after validating option values.

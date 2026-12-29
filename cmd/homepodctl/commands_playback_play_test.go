@@ -33,11 +33,13 @@ func recordPlayBackend(t *testing.T) *playBackendRecorder {
 	oldSearch, oldLookup := searchPlaylists, findPlaylistNameByID
 	oldOutputs, oldVolume := playbackApp.setRouteFn, playbackApp.setVolumeFn
 	oldShuffle, oldPlay := setShuffle, playPlaylistByID
+	oldSnapshot := playbackApp.snapshotFn
 	oldNow, oldShortcut := playbackApp.nowPlayingFn, runNativeShortcut
 	t.Cleanup(func() {
 		searchPlaylists, findPlaylistNameByID = oldSearch, oldLookup
 		playbackApp.setRouteFn, playbackApp.setVolumeFn = oldOutputs, oldVolume
 		setShuffle, playPlaylistByID = oldShuffle, oldPlay
+		playbackApp.snapshotFn = oldSnapshot
 		playbackApp.nowPlayingFn, runNativeShortcut = oldNow, oldShortcut
 	})
 	r := &playBackendRecorder{
@@ -75,6 +77,10 @@ func recordPlayBackend(t *testing.T) *playBackendRecorder {
 		r.calls = append(r.calls, "now")
 		return r.nowPlaying, r.nowErr
 	}
+	playbackApp.snapshotFn = func(context.Context) (music.PlaybackSnapshot, error) {
+		r.calls = append(r.calls, "snapshot")
+		return music.PlaybackSnapshot{}, errors.New("snapshot unavailable")
+	}
 	runNativeShortcut = func(_ context.Context, name string) error {
 		r.calls = append(r.calls, "shortcut:"+name)
 		return nil
@@ -104,6 +110,9 @@ func runPlayJSON(t *testing.T, cfg *native.Config, args []string, dryRun bool) (
 	}
 	if !result.OK || result.Action != "play" || result.DryRun != dryRun {
 		t.Fatalf("unexpected play result: %+v", result)
+	}
+	if (dryRun || result.Backend == "native") && (result.Confirmation != "" || result.ConfirmationReason != "") {
+		t.Fatalf("unexpected confirmation: %s", out)
 	}
 	return result, nil
 }
@@ -152,7 +161,7 @@ func TestCmdPlayTargets(t *testing.T) {
 							} else {
 								wantCalls = append(wantCalls, "search:Focus Mix")
 							}
-							wantCalls = append(wantCalls, "outputs:Bedroom", "shuffle:false", "play:A", "now")
+							wantCalls = append(wantCalls, "outputs:Bedroom", "shuffle:false", "play:A", "snapshot")
 						} else {
 							if target.id {
 								wantCalls = append(wantCalls, "lookup:A")
@@ -324,7 +333,7 @@ func TestCmdPlayVolume(t *testing.T) {
 					if tc.wantCall != "" {
 						wantCalls = append(wantCalls, tc.wantCall)
 					}
-					wantCalls = append(wantCalls, "shuffle:false", "play:A", "now")
+					wantCalls = append(wantCalls, "shuffle:false", "play:A", "snapshot")
 				}
 				if !slices.Equal(r.calls, wantCalls) {
 					t.Fatalf("calls=%v, want=%v", r.calls, wantCalls)
@@ -412,7 +421,7 @@ func TestCmdPlayRoomResolution(t *testing.T) {
 									}
 								}
 							}
-							wantCalls = append(wantCalls, "shuffle:false", "play:A", "now")
+							wantCalls = append(wantCalls, "shuffle:false", "play:A", "snapshot")
 						}
 					}
 				}
@@ -446,9 +455,9 @@ func TestCmdPlaySelectionOptions(t *testing.T) {
 		wantErr   string
 		wantCalls []string
 	}{
-		{name: "auto pick best", backend: "airplay", multiple: true, wantCalls: []string{"search:Focus Mix", "outputs:Bedroom", "shuffle:true", "play:A", "now"}},
-		{name: "explicit false overrides defaults", backend: "airplay", multiple: true, args: []string{"--choose=false", "--shuffle=false"}, wantCalls: []string{"search:Focus Mix", "outputs:Bedroom", "shuffle:false", "play:A", "now"}},
-		{name: "choose single match without input", backend: "airplay", args: []string{"--choose", "--no-input"}, wantCalls: []string{"search:Focus Mix", "outputs:Bedroom", "shuffle:true", "play:A", "now"}},
+		{name: "auto pick best", backend: "airplay", multiple: true, wantCalls: []string{"search:Focus Mix", "outputs:Bedroom", "shuffle:true", "play:A", "snapshot"}},
+		{name: "explicit false overrides defaults", backend: "airplay", multiple: true, args: []string{"--choose=false", "--shuffle=false"}, wantCalls: []string{"search:Focus Mix", "outputs:Bedroom", "shuffle:false", "play:A", "snapshot"}},
+		{name: "choose single match without input", backend: "airplay", args: []string{"--choose", "--no-input"}, wantCalls: []string{"search:Focus Mix", "outputs:Bedroom", "shuffle:true", "play:A", "snapshot"}},
 		{name: "choose multiple without input", backend: "airplay", multiple: true, args: []string{"--choose", "--no-input"}, wantErr: "non-interactive mode cannot prompt", wantCalls: []string{"search:Focus Mix"}},
 		{name: "choose multiple redirected stdin", backend: "airplay", multiple: true, args: []string{"--choose", "--no-input=false"}, wantErr: "requires interactive stdin", wantCalls: []string{"search:Focus Mix"}},
 		{name: "search failure", backend: "airplay", searchErr: errors.New("search failed"), wantErr: "search failed", wantCalls: []string{"search:Focus Mix"}},
@@ -507,7 +516,7 @@ func TestCmdPlayIDBypassesChoose(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			want := []string{"lookup:A", "outputs:Bedroom", "shuffle:false", "play:A", "now"}
+			want := []string{"lookup:A", "outputs:Bedroom", "shuffle:false", "play:A", "snapshot"}
 			if backend == "native" {
 				want = []string{"lookup:A", "shortcut:Play Focus"}
 			}

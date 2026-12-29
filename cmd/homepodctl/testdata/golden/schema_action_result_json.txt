@@ -9,6 +9,16 @@
       "backend": {
         "type": "string"
       },
+      "confirmation": {
+        "enum": [
+          "confirmed",
+          "unconfirmed"
+        ],
+        "type": "string"
+      },
+      "confirmationReason": {
+        "type": "string"
+      },
       "dryRun": {
         "type": "boolean"
       },
