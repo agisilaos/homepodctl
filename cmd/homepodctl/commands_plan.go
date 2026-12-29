@@ -5,68 +5,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"os"
 	"os/exec"
-	"slices"
 	"strings"
 )
-
-type schemaEnvelope struct {
-	Name   string         `json:"name"`
-	Schema map[string]any `json:"schema"`
-}
-
-type schemaIndex struct {
-	Schemas []string `json:"schemas"`
-}
 
 type planResponse struct {
 	OK      bool           `json:"ok"`
 	Command string         `json:"command"`
 	Args    []string       `json:"args"`
 	Plan    map[string]any `json:"plan"`
-}
-
-func schemaNames() []string { return slices.Sorted(maps.Keys(cliSchemas)) }
-
-func cmdSchema(args []string) {
-	flags, pos, err := parseArgs("schema", args)
-	if err != nil {
-		die(err)
-	}
-	jsonOut, _, err := parseOutputFlags(flags)
-	if err != nil {
-		die(err)
-	}
-	if len(pos) > 1 {
-		die(usageErrf("usage: homepodctl schema [<name>] [--json]"))
-	}
-
-	if len(pos) == 0 {
-		names := schemaNames()
-		if jsonOut {
-			writeJSON(schemaIndex{Schemas: names})
-			return
-		}
-		fmt.Fprintln(checkedOutput{os.Stdout}, "Available schemas:")
-		for _, name := range names {
-			fmt.Fprintf(checkedOutput{os.Stdout}, "- %s\n", name)
-		}
-		return
-	}
-
-	name := strings.TrimSpace(pos[0])
-	schema, ok := cliSchemas[name]
-	if !ok {
-		die(usageErrf("unknown schema %q (expected %s)", name, strings.Join(schemaNames(), ", ")))
-	}
-	if jsonOut {
-		writeJSON(schemaEnvelope{Name: name, Schema: schema})
-		return
-	}
-	fmt.Fprintf(checkedOutput{os.Stdout}, "schema=%s\n", name)
-	writeJSON(schema)
 }
 
 func cmdPlan(args []string) {
@@ -291,70 +239,4 @@ func anyStrings(v any) []string {
 		}
 	}
 	return out
-}
-
-var cliSchemas = map[string]map[string]any{
-	"action-result": {
-		"$schema":  "https://json-schema.org/draft/2020-12/schema",
-		"type":     "object",
-		"required": []any{"ok", "action"},
-		"properties": map[string]any{
-			"ok":                 map[string]any{"type": "boolean"},
-			"action":             map[string]any{"type": "string"},
-			"dryRun":             map[string]any{"type": "boolean"},
-			"backend":            map[string]any{"type": "string"},
-			"rooms":              map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
-			"playlist":           map[string]any{"type": "string"},
-			"playlistId":         map[string]any{"type": "string"},
-			"shortcut":           map[string]any{"type": "string"},
-			"volume":             map[string]any{"type": "integer", "minimum": 0, "maximum": 100},
-			"shuffle":            map[string]any{"type": "boolean"},
-			"nowPlaying":         map[string]any{"type": "object"},
-			"confirmation":       map[string]any{"type": "string", "enum": []string{"confirmed", "unconfirmed"}},
-			"confirmationReason": map[string]any{"type": "string"},
-		},
-	},
-	"error-response": {
-		"$schema":  "https://json-schema.org/draft/2020-12/schema",
-		"type":     "object",
-		"required": []any{"ok", "error"},
-		"properties": map[string]any{
-			"ok": map[string]any{"const": false},
-			"error": map[string]any{
-				"type":     "object",
-				"required": []any{"code", "message", "exitCode"},
-				"properties": map[string]any{
-					"code":     map[string]any{"type": "string"},
-					"message":  map[string]any{"type": "string"},
-					"exitCode": map[string]any{"type": "integer"},
-				},
-			},
-		},
-	},
-	"automation-result": {
-		"$schema":  "https://json-schema.org/draft/2020-12/schema",
-		"type":     "object",
-		"required": []any{"name", "version", "mode", "ok", "steps"},
-		"properties": map[string]any{
-			"name":       map[string]any{"type": "string"},
-			"version":    map[string]any{"type": "string"},
-			"mode":       map[string]any{"type": "string"},
-			"ok":         map[string]any{"type": "boolean"},
-			"startedAt":  map[string]any{"type": "string"},
-			"endedAt":    map[string]any{"type": "string"},
-			"durationMs": map[string]any{"type": "integer"},
-			"steps":      map[string]any{"type": "array", "items": map[string]any{"type": "object"}},
-		},
-	},
-	"plan-response": {
-		"$schema":  "https://json-schema.org/draft/2020-12/schema",
-		"type":     "object",
-		"required": []any{"ok", "command", "args", "plan"},
-		"properties": map[string]any{
-			"ok":      map[string]any{"const": true},
-			"command": map[string]any{"type": "string"},
-			"args":    map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
-			"plan":    map[string]any{"type": "object"},
-		},
-	},
 }

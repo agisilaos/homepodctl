@@ -635,6 +635,33 @@ missing preconditions, and wait timeouts. With `--json`, the failed run result
 is on stdout with step error details; pre-execution errors use stderr instead.
 See the [automation exit and output contract](docs/automation-v1-cli-spec.md#exit-codes).
 
+## JSON schemas
+
+List the available schemas with `homepodctl schema --json`. A named result wraps
+a JSON Schema (draft 2020-12) in `{name, schema}`. With jq, extract the document
+for one status snapshot, including each observation in watch mode.
+
+```sh
+homepodctl schema status-result --json | jq '.schema'
+```
+
+| Command output | Schema name |
+|---|---|
+| `status`, `now` | `status-result` |
+| `devices`, `out list` | `devices` |
+| `playlists`, `aliases` | `playlists`, `aliases` respectively |
+| `doctor`, `setup` | `doctor-report`, `setup-result` respectively |
+| `config validate`, `config get` | `config-validation`, `config-value` respectively |
+| `automation init` | `automation-init` |
+| `automation validate`, `automation plan`, `automation run` | `automation-result` |
+| Playback actions and their direct previews | `action-result` |
+| `plan` wrapper | `plan-response` |
+| JSON errors on stderr | `error-response` |
+
+For a wrapped preview, check the inner `plan` against `automation-result` for
+`plan automation run` or `action-result` for the other targets. The schemas
+describe output. Use `automation validate` to check a routine file.
+
 ## Command cheat sheet
 
 For `volume` and `vol`, the last `--value` takes precedence over every `--volume`.

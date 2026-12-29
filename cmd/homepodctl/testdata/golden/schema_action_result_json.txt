@@ -10,6 +10,7 @@
         "type": "string"
       },
       "confirmation": {
+        "description": "Direct AirPlay play checks the playing playlist and any resolved rooms. Confirmation cannot establish audibility.",
         "enum": [
           "confirmed",
           "unconfirmed"
@@ -23,9 +24,104 @@
         "type": "boolean"
       },
       "nowPlaying": {
+        "properties": {
+          "outputs": {
+            "items": {
+              "properties": {
+                "active": {
+                  "type": "boolean"
+                },
+                "available": {
+                  "type": "boolean"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "networkAddress": {
+                  "type": "string"
+                },
+                "persistentID": {
+                  "type": "string"
+                },
+                "selected": {
+                  "type": "boolean"
+                },
+                "volume": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "name",
+                "kind",
+                "available",
+                "selected",
+                "active",
+                "volume"
+              ],
+              "type": "object"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "playerPositionSeconds": {
+            "type": "number"
+          },
+          "playerState": {
+            "type": "string"
+          },
+          "playlistName": {
+            "type": "string"
+          },
+          "playlistPersistentID": {
+            "type": "string"
+          },
+          "shuffleEnabled": {
+            "type": "boolean"
+          },
+          "songRepeat": {
+            "type": "string"
+          },
+          "track": {
+            "properties": {
+              "album": {
+                "type": "string"
+              },
+              "artist": {
+                "type": "string"
+              },
+              "durationSeconds": {
+                "type": "number"
+              },
+              "name": {
+                "type": "string"
+              },
+              "persistentID": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "durationSeconds"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "playerState",
+          "playerPositionSeconds",
+          "shuffleEnabled",
+          "songRepeat",
+          "track",
+          "outputs"
+        ],
         "type": "object"
       },
       "ok": {
+        "description": "For direct AirPlay play, success means Music accepted the request.",
         "type": "boolean"
       },
       "playlist": {
