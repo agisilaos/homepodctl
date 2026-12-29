@@ -23,7 +23,7 @@ func observeAirPlay(parent context.Context, out *actionResult) {
 			}
 		}
 		if ctx.Err() != nil {
-			out.ConfirmationReason = observationFailure(ctx.Err(), nil)
+			out.ConfirmationReason = observationFailure(ctx.Err())
 			return
 		}
 		snapshot, err := playbackApp.Snapshot(ctx)
@@ -33,34 +33,38 @@ func observeAirPlay(parent context.Context, out *actionResult) {
 			out.NowPlaying = &np
 		}
 		if ctx.Err() != nil {
-			err = ctx.Err()
-		}
-		if err != nil {
-			out.ConfirmationReason = observationFailure(err, out.NowPlaying)
+			out.ConfirmationReason = observationFailure(ctx.Err())
 			return
 		}
-		out.ConfirmationReason = playbackMismatch(np, out.PlaylistID, out.Rooms)
+		// A device read can fail after Music has returned a valid player.
+		// Only a requested route needs that second part of the snapshot.
+		if err != nil && out.NowPlaying == nil {
+			out.ConfirmationReason = observationFailure(err)
+			return
+		}
+		out.ConfirmationReason = playbackMismatch(np, out.PlaylistID, out.Rooms, err)
 		if out.ConfirmationReason == "" {
 			out.Confirmation = "confirmed"
+			return
+		}
+		if err != nil {
 			return
 		}
 	}
 }
 
-func observationFailure(err error, np *music.NowPlaying) string {
+func observationFailure(err error) string {
 	switch {
 	case errors.Is(err, context.DeadlineExceeded):
 		return "Music observation timed out"
 	case errors.Is(err, context.Canceled):
 		return "Music observation was canceled"
-	case np != nil:
-		return "Music could not report selected outputs"
 	default:
 		return "Music playback state was unavailable"
 	}
 }
 
-func playbackMismatch(np music.NowPlaying, id string, rooms []string) string {
+func playbackMismatch(np music.NowPlaying, id string, rooms []string, deviceErr error) string {
 	switch {
 	case np.PlayerState != "playing":
 		return "Music is not playing"
@@ -68,6 +72,8 @@ func playbackMismatch(np music.NowPlaying, id string, rooms []string) string {
 		return "Music did not report a playlist ID"
 	case !strings.EqualFold(strings.TrimSpace(np.PlaylistID), strings.TrimSpace(id)):
 		return "Music is playing a different playlist"
+	case len(rooms) > 0 && deviceErr != nil:
+		return "Music could not report selected outputs"
 	case len(rooms) > 0 && !sameSelectedRooms(rooms, np.Outputs):
 		return "Music selected outputs differ from the requested rooms"
 	default:

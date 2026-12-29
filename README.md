@@ -673,6 +673,8 @@ request. Check `confirmation` in `play --json` to see what Music reported.
 - `confirmed` means Music reported playing the requested playlist ID. If rooms
   were resolved, including inferred rooms, the selected outputs also matched
   those names with no extras. Order, capitalization and outer spaces are ignored.
+  With no resolved rooms, confirmation covers only playlist playback, even if
+  Music could not list outputs.
 - `unconfirmed` includes a `confirmationReason` when observation failed or the
   state differed. Run `homepodctl status` and check the speakers before retrying.
   Text mode warns on stderr, including with `--quiet` or `--plain`. Plain output

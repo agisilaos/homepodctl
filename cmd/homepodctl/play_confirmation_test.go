@@ -127,3 +127,14 @@ func TestAirPlayFeedbackStreams(t *testing.T) {
 		}
 	}
 }
+
+func TestPlayWithoutRoomTargetOnlyConfirmsPlaylist(t *testing.T) {
+	recordPlayBackend(t)
+	playbackApp.snapshotFn = func(context.Context) (music.PlaybackSnapshot, error) {
+		return music.PlaybackSnapshot{NowPlaying: music.NowPlaying{PlayerState: "playing", PlaylistID: "A"}}, errors.New("device failure")
+	}
+	out, err := runPlayJSON(t, &native.Config{}, []string{"Focus", "--backend", "airplay"}, false)
+	if err != nil || out.Confirmation != "confirmed" || len(out.Rooms) != 0 || out.NowPlaying == nil || out.NowPlaying.Outputs != nil {
+		t.Fatalf("result=%+v err=%v", out, err)
+	}
+}
