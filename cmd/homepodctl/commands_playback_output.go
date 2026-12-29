@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"sort"
 	"strings"
@@ -53,11 +54,15 @@ func printNowPlayingPlain(np music.NowPlaying) {
 	)
 }
 
-func formatClock(seconds float64) string {
-	if seconds < 0 {
-		seconds = 0
+func clockSeconds(value float64) float64 {
+	if math.IsNaN(value) || value < 0 || value >= float64(math.MaxInt) {
+		return 0
 	}
-	s := int(seconds + 0.5)
+	return value
+}
+
+func formatClock(seconds float64) string {
+	s := int(clockSeconds(seconds) + 0.5)
 	h := s / 3600
 	m := (s % 3600) / 60
 	sec := s % 60

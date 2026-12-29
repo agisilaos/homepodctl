@@ -361,7 +361,9 @@ Use Space for play/pause, `n`/`b` for next/previous, `s` to stop, arrows or
 `j`/`k` to focus a Room, `x` to stage a route change, Enter to apply it, and
 `+`/`-` to change the focused Room's volume. Press `?` for help and `q` to
 quit. Route changes are staged so multi-room edits apply once; an empty route
-is rejected.
+is rejected. The pending count includes changes outside the visible rows.
+While the dashboard shows `CONFIRMING`, wait for Music to report the
+requested volume or route before issuing another command.
 
 The default refresh interval is two seconds. Override it with
 `homepodctl tui --refresh 5s`; values below 500 ms are rejected. A failed

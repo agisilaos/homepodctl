@@ -5,9 +5,11 @@ import (
 	"math"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/agisilaos/homepodctl/internal/music"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 )
 
 const (
@@ -38,12 +40,16 @@ func (m tuiModel) View() string {
 	if width < 48 || height < 14 {
 		return m.renderMinimumSize(width, height)
 	}
-	contentWidth := maxInt(width-4, 1)
+	contentWidth := max(width-4, 1)
 
 	var lines []string
 	lines = append(lines, m.renderTitle(width))
 	if m.opts.nativeDefault {
-		lines = append(lines, insetTUILine(m.paint(tuiColorYellow, "! NATIVE DEFAULT · this TUI observes Music/AirPlay only"), 2))
+		boundary := "! NATIVE DEFAULT · this TUI observes Music/AirPlay only"
+		if lipgloss.Width(boundary) > contentWidth {
+			boundary = "! NATIVE DEFAULT · Music/AirPlay only"
+		}
+		lines = append(lines, insetTUILine(m.paint(tuiColorYellow, boundary), 2))
 	}
 	if m.showHelp {
 		lines = append(lines, insetTUILines(m.renderHelp(contentWidth), 2)...)
@@ -56,7 +62,7 @@ func (m tuiModel) View() string {
 			m.strong("Waiting for Music.app…"),
 		}
 		if m.lastError != "" {
-			waiting = append(waiting, m.paint(tuiColorOrange, m.lastError))
+			waiting = append(waiting, m.paint(tuiColorOrange, tuiText(m.lastError)))
 		}
 		for index := range waiting {
 			line := m.paint(tuiColorMusic, "▌") + " " + waiting[index]
@@ -89,9 +95,13 @@ func (m tuiModel) renderMinimumSize(width, height int) string {
 	return m.renderCanvas([]string{
 		m.strong("♪ homepodctl"),
 		"",
-		m.paint(tuiColorYellow, clipRunes(message, maxInt(width, 1))),
+		m.paint(tuiColorYellow, clipRunes(message, max(width, 1))),
 		m.paint(tuiColorMuted, "Resize the terminal or press q to quit."),
-	}, maxInt(width, 1), maxInt(height, 1))
+	}, max(width, 1), max(height, 1))
+}
+
+func (m tuiModel) connecting() bool {
+	return m.snapshot == nil && m.refreshing && m.lastError == ""
 }
 
 func (m tuiModel) renderTitle(width int) string {
@@ -99,10 +109,14 @@ func (m tuiModel) renderTitle(width int) string {
 	state := "AIRPLAY · LIVE"
 	color := tuiColorGreen
 	switch {
+	case m.connecting():
+		state, color = "CONNECTING", tuiColorBlue
 	case m.snapshot == nil:
 		state, color = "DISCONNECTED", tuiColorOrange
 	case m.stale:
 		state, color = "AIRPLAY · STALE", tuiColorOrange
+	case m.confirmation != nil:
+		state, color = "CONFIRMING", tuiColorYellow
 	case m.refreshing:
 		state, color = "AIRPLAY · REFRESHING", tuiColorBlue
 	case m.busy:
@@ -120,23 +134,31 @@ func (m tuiModel) musicMark() string {
 }
 
 func (m tuiModel) renderNowPlaying(width int) []string {
-	innerWidth := maxInt(width-2, 1)
+	innerWidth := max(width-2, 1)
 	now := m.snapshot.NowPlaying
-	track := strings.TrimSpace(now.Track.Name)
-	if track == "" {
-		track = "Nothing playing"
-	}
-	state := strings.ToUpper(strings.TrimSpace(now.PlayerState))
+	track := strings.TrimSpace(tuiText(now.Track.Name))
+	state := strings.ToUpper(strings.TrimSpace(tuiText(now.PlayerState)))
 	if state == "" {
 		state = "UNKNOWN"
 	}
-	stateColor := tuiColorMuted
-	if state == "PLAYING" {
-		stateColor = tuiColorMusic
+	if track == "" {
+		track = "Untitled"
+		if state == "STOPPED" {
+			track = "Nothing playing"
+		}
+	}
+	marker, stateColor := "", tuiColorMuted
+	switch state {
+	case "PLAYING":
+		marker, stateColor = "▶ ", tuiColorMusic
+	case "PAUSED":
+		marker = "Ⅱ "
+	case "STOPPED":
+		marker = "■ "
 	}
 	lines := []string{
 		m.paint(tuiColorMuted, "NOW PLAYING"),
-		joinTUISides(m.strong(clipRunes(track, maxInt(innerWidth-20, 12))), m.paint(stateColor, "▶ "+state), innerWidth),
+		joinTUISides(m.strong(clipRunes(track, max(innerWidth-20, 12))), m.paint(stateColor, marker+state), innerWidth),
 	}
 	meta := nowPlayingMetadata(now, innerWidth)
 	if meta != "" {
@@ -147,11 +169,11 @@ func (m tuiModel) renderNowPlaying(width int) []string {
 	if now.ShuffleEnabled {
 		shuffle = "SHUFFLE ON"
 	}
-	repeat := "REPEAT " + strings.ToUpper(strings.TrimSpace(now.SongRepeat))
-	if strings.TrimSpace(now.SongRepeat) == "" {
-		repeat = "REPEAT OFF"
+	repeat := strings.ToUpper(strings.TrimSpace(tuiText(now.SongRepeat)))
+	if repeat == "" {
+		repeat = "OFF"
 	}
-	lines = append(lines, m.paint(tuiColorMuted, shuffle+"   "+repeat))
+	lines = append(lines, m.paint(tuiColorMuted, shuffle+"   REPEAT "+repeat))
 	for index := range lines {
 		line := m.paint(tuiColorMusic, "▌") + " " + lines[index]
 		lines[index] = m.renderSurface(line, width, tuiColorPanel)
@@ -160,9 +182,9 @@ func (m tuiModel) renderNowPlaying(width int) []string {
 }
 
 func nowPlayingMetadata(now music.NowPlaying, width int) string {
-	artist := strings.TrimSpace(now.Track.Artist)
-	album := strings.TrimSpace(now.Track.Album)
-	playlist := strings.TrimSpace(now.PlaylistName)
+	artist := strings.TrimSpace(tuiText(now.Track.Artist))
+	album := strings.TrimSpace(tuiText(now.Track.Album))
+	playlist := strings.TrimSpace(tuiText(now.PlaylistName))
 	meta := compactJoin(" · ", artist, album, playlist)
 	if lipgloss.Width(meta) <= width || album == "" {
 		return clipRunes(meta, width)
@@ -176,17 +198,18 @@ func nowPlayingMetadata(now music.NowPlaying, width int) string {
 	if playlist != "" {
 		separatorWidth += 3
 	}
-	albumWidth := maxInt(width-fixedWidth-separatorWidth, 3)
+	albumWidth := max(width-fixedWidth-separatorWidth, 3)
 	return clipRunes(compactJoin(" · ", artist, clipRunes(album, albumWidth), playlist), width)
 }
 
 func (m tuiModel) renderProgress(now music.NowPlaying, width int) string {
-	position := formatClock(now.PlayerPositionS)
-	duration := formatClock(now.Track.DurationS)
-	barWidth := maxInt(width-len(position)-len(duration)-4, 10)
+	elapsed, total := clockSeconds(now.PlayerPositionS), clockSeconds(now.Track.DurationS)
+	position := formatClock(elapsed)
+	duration := formatClock(total)
+	barWidth := max(width-len(position)-len(duration)-4, 10)
 	ratio := 0.0
-	if now.Track.DurationS > 0 {
-		ratio = math.Max(0, math.Min(1, now.PlayerPositionS/now.Track.DurationS))
+	if total > 0 {
+		ratio = min(1, elapsed/total)
 	}
 	filled := int(math.Round(float64(barWidth) * ratio))
 	bar := m.paint(tuiColorMusic, strings.Repeat("━", filled)) + m.paint(tuiColorDim, strings.Repeat("─", barWidth-filled))
@@ -203,19 +226,19 @@ func (m tuiModel) renderRooms(width, availableRows int) []string {
 	if len(m.snapshot.Devices) == 0 {
 		return []string{m.paint(tuiColorMuted, "ROOMS"), m.paint(tuiColorDim, "No AirPlay Rooms discovered")}
 	}
-	rowCapacity := maxInt(availableRows-2, 1)
-	if availableRows < 3 {
-		rowCapacity = 1
-	}
-	rowCapacity = minInt(rowCapacity, len(m.snapshot.Devices))
+	rowCapacity := min(max(availableRows-2, 1), len(m.snapshot.Devices))
 	start := m.focusIndex() - rowCapacity/2
-	start = maxInt(0, minInt(start, len(m.snapshot.Devices)-rowCapacity))
+	start = max(0, min(start, len(m.snapshot.Devices)-rowCapacity))
 	end := start + rowCapacity
 	rangeLabel := ""
 	if rowCapacity < len(m.snapshot.Devices) {
 		rangeLabel = fmt.Sprintf(" · %d–%d/%d", start+1, end, len(m.snapshot.Devices))
 	}
-	heading := joinTUISides(m.paint(tuiColorMuted, "ROOMS"), m.paint(tuiColorBlue, fmt.Sprintf("CURRENT ROUTE · %d OUTPUTS%s", selected, rangeLabel)), width)
+	unit := "OUTPUTS"
+	if selected == 1 {
+		unit = "OUTPUT"
+	}
+	heading := joinTUISides(m.paint(tuiColorMuted, "ROOMS"), m.paint(tuiColorBlue, fmt.Sprintf("CURRENT ROUTE · %d %s%s", selected, unit, rangeLabel)), width)
 	lines := []string{heading}
 	if availableRows >= 3 {
 		lines = append(lines, m.renderRoomHeader(width))
@@ -226,13 +249,30 @@ func (m tuiModel) renderRooms(width, availableRows int) []string {
 	return lines
 }
 
-func (m tuiModel) renderRoomHeader(width int) string {
+// Both the column names and the data use the same cell budget. The
+// cursor, separators and right-aligned volume occupy twelve cells.
+type roomColumns struct{ name, kind, route, audio int }
+
+func roomLayout(width int) roomColumns {
 	if width < 64 {
-		nameWidth := maxInt(width-37, 8)
-		return m.paint(tuiColorDim, "   "+fitTUIColumn("ROOM", nameWidth)+" "+fitTUIColumn("KIND", 8)+" "+fitTUIColumn("ROUTE", 8)+" "+fitTUIColumn("AUDIO", 9)+" "+rightTUIColumn("VOL", 5))
+		return roomColumns{max(width-37, 1), 8, 8, 9}
 	}
-	nameWidth, kindWidth := wideRoomColumnWidths(width)
-	return m.paint(tuiColorDim, "   "+fitTUIColumn("ROOM", nameWidth)+" "+fitTUIColumn("KIND", kindWidth)+" "+fitTUIColumn("ROUTE", 9)+" "+fitTUIColumn("AUDIO", 11)+" "+rightTUIColumn("VOL", 5))
+	flex := width - 32
+	kind := flex * 4 / 9
+	return roomColumns{flex - kind, kind, 9, 11}
+}
+
+func (c roomColumns) format(cursor, name, kind, route, audio, volume string) string {
+	return strings.Join([]string{
+		cursor, fitTUIColumn(clipRunes(name, c.name), c.name),
+		fitTUIColumn(clipRunes(kind, c.kind), c.kind),
+		fitTUIColumn(route, c.route), fitTUIColumn(audio, c.audio),
+		rightTUIColumn(volume, 5),
+	}, " ")
+}
+
+func (m tuiModel) renderRoomHeader(width int) string {
+	return m.paint(tuiColorDim, roomLayout(width).format("  ", "ROOM", "KIND", "ROUTE", "AUDIO", "VOL"))
 }
 
 func (m tuiModel) renderRoom(device music.AirPlayDevice, width int) string {
@@ -247,37 +287,15 @@ func (m tuiModel) renderRoom(device music.AirPlayDevice, width int) string {
 	if device.Available {
 		volume = fmt.Sprintf("%d%%", device.Volume)
 	}
-	var row string
-	if width < 64 {
-		nameWidth := maxInt(width-37, 8)
-		kind := strings.TrimSpace(device.Kind)
-		if kind == "" {
-			kind = "unknown"
-		}
-		row = cursor + " " + fitTUIColumn(device.Name, nameWidth) + " " + fitTUIColumn(kind, 8) + " " + fitTUIColumn(m.paint(routeColor, routeText), 8) + " " + fitTUIColumn(m.paint(audioColor, audioText), 9) + " " + rightTUIColumn(volume, 5)
-	} else {
-		nameWidth, kindWidth := wideRoomColumnWidths(width)
-		kind := strings.TrimSpace(device.Kind)
-		if kind == "" {
-			kind = "unknown"
-		}
-		row = cursor + " " + fitTUIColumn(device.Name, nameWidth) + " " + fitTUIColumn(kind, kindWidth) + " " + fitTUIColumn(m.paint(routeColor, routeText), 9) + " " + fitTUIColumn(m.paint(audioColor, audioText), 11) + " " + rightTUIColumn(volume, 5)
+	kind := strings.TrimSpace(tuiText(device.Kind))
+	if kind == "" {
+		kind = "unknown"
 	}
+	row := roomLayout(width).format(cursor, tuiText(device.Name), kind, m.paint(routeColor, routeText), m.paint(audioColor, audioText), volume)
 	if focused {
-		row = m.focus(row)
+		return m.focus(row)
 	}
 	return row
-}
-
-func wideRoomColumnWidths(width int) (nameWidth, kindWidth int) {
-	flexWidth := maxInt(width-32, 28)
-	kindWidth = maxInt(flexWidth*4/9, 14)
-	nameWidth = flexWidth - kindWidth
-	if nameWidth < 14 {
-		nameWidth = 14
-		kindWidth = maxInt(flexWidth-nameWidth, 14)
-	}
-	return nameWidth, kindWidth
 }
 
 func (m tuiModel) roomRouteState(device music.AirPlayDevice) (string, string) {
@@ -307,8 +325,10 @@ func roomAudioState(device music.AirPlayDevice) (string, string) {
 
 func (m tuiModel) renderPending(width int) string {
 	var changes []string
+	hasRoom := false
 	for _, device := range m.snapshot.Devices {
 		pending := m.pending[deviceKey(device)]
+		hasRoom = hasRoom || pending
 		if pending == device.Selected {
 			continue
 		}
@@ -316,10 +336,25 @@ func (m tuiModel) renderPending(width int) string {
 		if !pending {
 			prefix = "− "
 		}
-		changes = append(changes, prefix+device.Name)
+		changes = append(changes, prefix+tuiText(device.Name))
 	}
-	left := "◆ PENDING ROUTE  " + strings.Join(changes, ", ")
-	line := joinTUISides(m.paint(tuiColorYellow, clipRunes(left, maxInt(width-18, 12))), m.paint(tuiColorYellow, "ENTER TO APPLY"), width)
+	hint := "ENTER TO APPLY"
+	switch {
+	case m.stale:
+		hint = "WAIT FOR REFRESH"
+	case m.confirmation != nil:
+		hint = "CONFIRMING"
+	case m.busy || m.refreshing:
+		hint = "WAIT FOR MUSIC"
+	case !hasRoom:
+		hint = "ADD A ROOM"
+	}
+	label := "◆ PENDING ROUTE"
+	if width < 60 {
+		label = "◆ PENDING"
+	}
+	left := fmt.Sprintf("%s (%d)  %s", label, len(changes), strings.Join(changes, ", "))
+	line := joinTUISides(m.paint(tuiColorYellow, clipRunes(left, width-lipgloss.Width(hint)-1)), m.paint(tuiColorYellow, hint), width)
 	return m.renderSurface(line, width, tuiColorPending)
 }
 
@@ -330,35 +365,45 @@ func (m tuiModel) renderNotice(width int) string {
 	color := tuiColorMuted
 	symbol := "·"
 	switch m.noticeKind {
-	case tuiNoticeWarning:
+	case tuiNoticeWarning, tuiNoticeBlocked:
 		color, symbol = tuiColorYellow, "!"
 	case tuiNoticeError:
 		color, symbol = tuiColorOrange, "!"
 	}
-	return m.paint(color, clipRunes(symbol+" "+m.notice, width))
+	return m.paint(color, clipRunes(symbol+" "+tuiText(m.notice), width))
 }
 
 func (m tuiModel) renderStatus(width int) string {
 	left := "● Music connected"
 	color := tuiColorGreen
 	switch {
+	case m.connecting():
+		left, color = "Connecting to Music…", tuiColorBlue
 	case m.snapshot == nil:
 		left, color = "! Music disconnected · retrying", tuiColorOrange
+		if width < 52 {
+			left = "! Disconnected · retrying"
+		}
 	case m.stale:
 		left, color = "! Snapshot stale · retrying", tuiColorOrange
 	case !m.lastUpdated.IsZero():
-		left = "● Music connected · refreshed " + relativeRefreshAge(m.lastUpdated)
+		age := relativeRefreshAge(m.lastUpdated)
+		left = "● Music connected · refreshed " + age
+		if width < 64 {
+			left = "● Music connected · " + age
+		}
 	}
 	if m.opts.verbose && m.lastAction != "" {
-		left += fmt.Sprintf(" · %s %s", m.lastAction, m.lastTiming.Round(time.Millisecond))
+		left += fmt.Sprintf(" · %s %s", tuiText(m.lastAction), m.lastTiming.Round(time.Millisecond))
 	}
 	right := "space play/pause  x route  ± volume  ? help  q quit"
 	if width < 110 {
 		right = "space play/pause  ? help  q quit"
 	}
-	if width < 72 {
+	if width < 72 || lipgloss.Width(left)+lipgloss.Width(right)+5 > width {
 		right = "? help  q quit"
 	}
+	left = clipRunes(left, width-lipgloss.Width(right)-5)
 	return joinTUISides("  "+m.paint(color, left), m.paint(tuiColorMuted, right)+"  ", width)
 }
 
@@ -384,20 +429,20 @@ func (m tuiModel) renderHelp(width int) []string {
 }
 
 func (m tuiModel) renderCanvas(lines []string, width, height int) string {
-	if len(lines) > height {
-		last := lines[len(lines)-1]
-		lines = append(append([]string(nil), lines[:height-1]...), last)
+	if height <= 0 || width <= 0 {
+		return ""
 	}
-	for len(lines) < height {
-		last := lines[len(lines)-1]
-		lines[len(lines)-1] = ""
-		lines = append(lines, last)
+	rows := make([]string, height)
+	if len(lines) > 0 {
+		// Reserve the footer even when a resize hides part of the body.
+		copy(rows[:height-1], lines[:len(lines)-1])
+		rows[height-1] = lines[len(lines)-1]
 	}
-	for index, line := range lines {
+	for index, line := range rows {
 		line = clipStyledLine(line, width)
 		line = padTUILine(line, width)
 		if m.opts.noColor {
-			lines[index] = line
+			rows[index] = line
 			continue
 		}
 		background := tuiColorMidnight
@@ -405,9 +450,9 @@ func (m tuiModel) renderCanvas(lines []string, width, height int) string {
 			background = tuiColorMidnightDeep
 		}
 		style := lipgloss.NewStyle().Foreground(lipgloss.Color(tuiColorText)).Background(lipgloss.Color(background))
-		lines[index] = renderANSIStyle(style, line)
+		rows[index] = renderANSIStyle(style, line)
 	}
-	return strings.Join(lines, "\n")
+	return strings.Join(rows, "\n")
 }
 
 func (m tuiModel) paint(color, value string) string {
@@ -481,7 +526,7 @@ func padTUILine(value string, width int) string {
 }
 
 func insetTUILine(value string, inset int) string {
-	return strings.Repeat(" ", maxInt(inset, 0)) + value
+	return strings.Repeat(" ", max(inset, 0)) + value
 }
 
 func insetTUILines(lines []string, inset int) []string {
@@ -492,37 +537,34 @@ func insetTUILines(lines []string, inset int) []string {
 	return insetLines
 }
 
+// Normalize only at the display boundary. Room identity and playback
+// requests must use the exact names returned by Music.
+func tuiText(value string) string {
+	if strings.ContainsRune(value, '\x1b') {
+		value = ansi.Strip(value)
+	}
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || r == '\u2028' || r == '\u2029' {
+			return ' '
+		}
+		return r
+	}, value)
+}
+
 func clipRunes(value string, width int) string {
 	if width <= 0 {
 		return ""
 	}
-	if lipgloss.Width(value) <= width {
-		return value
-	}
-	if width == 1 {
-		return "…"
-	}
-	var clipped strings.Builder
-	used := 0
-	for _, r := range value {
-		runeWidth := lipgloss.Width(string(r))
-		if used+runeWidth > width-1 {
-			break
-		}
-		clipped.WriteRune(r)
-		used += runeWidth
-	}
-	return clipped.String() + "…"
+	return ansi.Truncate(value, width, "…")
 }
 
 func fitTUIColumn(value string, width int) string {
-	value = clipStyledLine(value, width)
-	return value + strings.Repeat(" ", maxInt(width-lipgloss.Width(value), 0))
+	return padTUILine(clipStyledLine(value, width), width)
 }
 
 func rightTUIColumn(value string, width int) string {
 	value = clipStyledLine(value, width)
-	return strings.Repeat(" ", maxInt(width-lipgloss.Width(value), 0)) + value
+	return strings.Repeat(" ", max(width-lipgloss.Width(value), 0)) + value
 }
 
 func compactJoin(separator string, values ...string) string {
@@ -537,22 +579,8 @@ func compactJoin(separator string, values ...string) string {
 
 func relativeRefreshAge(at time.Time) string {
 	age := time.Since(at)
-	if age < 0 || age < time.Second {
+	if age < time.Second {
 		return "just now"
 	}
 	return age.Round(time.Second).String() + " ago"
-}
-
-func maxInt(a, b int) int {
-	if a > b {
-		return a
-	}
-	return b
-}
-
-func minInt(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
 }

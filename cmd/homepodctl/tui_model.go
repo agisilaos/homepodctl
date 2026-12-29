@@ -29,6 +29,7 @@ const (
 	tuiNoticeInfo tuiNoticeKind = iota
 	tuiNoticeWarning
 	tuiNoticeError
+	tuiNoticeBlocked // Expires on a successful refresh.
 )
 
 type tuiModel struct {
@@ -139,6 +140,9 @@ func (m tuiModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nextRefresh
 		}
 
+		if m.noticeKind == tuiNoticeBlocked {
+			m.notice = ""
+		}
 		m.acceptSnapshot(msg.snapshot, msg.at)
 		observedRoute := selectedRouteSignature(m.snapshot.Devices)
 		confirmed := m.confirmation != nil && m.confirmation.matches(*m.snapshot)
@@ -238,7 +242,18 @@ func (m tuiModel) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 	if !m.canMutate() {
 		if isMutationKey(key) {
-			m.setNotice("Controls are unavailable until Music state is current", tuiNoticeWarning)
+			switch {
+			case m.stale || m.snapshot == nil:
+				m.setNotice("Controls are unavailable until Music state is current", tuiNoticeBlocked)
+			case m.confirmation != nil:
+				m.setNotice("Controls unavailable during confirmation", tuiNoticeBlocked)
+			case m.busy:
+				m.setNotice("A Music command is still running", tuiNoticeBlocked)
+			default:
+				if m.noticeKind != tuiNoticeError {
+					m.setNotice("Waiting for the Music refresh to finish", tuiNoticeBlocked)
+				}
+			}
 		}
 		return m, nil
 	}
