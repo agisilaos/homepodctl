@@ -250,7 +250,7 @@ func (m tuiModel) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			case m.busy:
 				m.setNotice("A Music command is still running", tuiNoticeBlocked)
 			default:
-				if m.noticeKind != tuiNoticeError {
+				if m.notice == "" || m.noticeKind != tuiNoticeError {
 					m.setNotice("Waiting for the Music refresh to finish", tuiNoticeBlocked)
 				}
 			}

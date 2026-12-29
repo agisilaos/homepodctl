@@ -67,9 +67,10 @@ Global `--verbose` adds the most recent operation and duration to the status lin
 
 The layout condenses as the terminal narrows. Below 48 columns or 14 rows it shows a minimum-size message instead of rendering a misleading or clipped dashboard. The alternate screen is restored when the program exits.
 
-At 48×14 the dashboard can show a single Room at a time. Move the focus
-with the arrow keys or `j` and `k`. A range such as `2–3/7` means the second
-and third of seven Rooms are visible. Press `?` again to close help.
+At 48×14 a pending edit or the native playback warning can leave space for
+just one Room. Move the focus with the arrow keys or `j` and `k`. A range
+such as `2–2/7` means the second of seven Rooms is visible. Press `?` again
+to close help.
 
 Long labels end in an ellipsis. Tabs and line breaks appear as spaces, and
 terminal control sequences are removed for display. Inspect the `name`

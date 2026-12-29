@@ -208,6 +208,17 @@ func TestDashboardConfirming(t *testing.T) {
 	}
 }
 
+func TestDashboardBlockedKeyAfterRecovery(t *testing.T) {
+	m := readyTUIModel(&fakeTUIPlaybackService{})
+	failed, _ := m.Update(tuiSnapshotMsg{err: errors.New("offline")})
+	recovered, _ := failed.Update(tuiSnapshotMsg{snapshot: sampleTUISnapshot(), at: time.Now()})
+	refreshing, _ := tuiKey(recovered.(tuiModel), 'r')
+	blocked, cmd := tuiKey(refreshing, 's')
+	if cmd != nil || !strings.Contains(blocked.notice, "refresh") {
+		t.Fatalf("missing blocked-key notice after recovery: %q", blocked.notice)
+	}
+}
+
 func TestDashboardRefreshNotices(t *testing.T) {
 	m := readyTUIModel(&fakeTUIPlaybackService{})
 	m.refreshing = true
