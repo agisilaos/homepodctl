@@ -117,3 +117,20 @@ func TestAutomationWaitSkipsDeviceDiscovery(t *testing.T) {
 		}
 	})
 }
+
+func TestOneSecondWaitObservesTransition(t *testing.T) {
+	recordPlayBackend(t)
+	synctest.Test(t, func(t *testing.T) {
+		start := time.Now()
+		playbackApp.playerFn = func(context.Context) (music.NowPlaying, error) {
+			if time.Since(start) < 200*time.Millisecond {
+				return music.NowPlaying{PlayerState: "paused"}, nil
+			}
+			return music.NowPlaying{PlayerState: "playing"}, nil
+		}
+		wait := automationWait{State: "playing", timeout: time.Second}
+		if err := wait.execute(t.Context(), nil); err != nil || time.Since(start) >= time.Second {
+			t.Fatalf("after %v: %v", time.Since(start), err)
+		}
+	})
+}

@@ -145,6 +145,7 @@ func (st automationWait) execute(ctx context.Context, _ *native.Config) error {
 	timeout := fmt.Errorf("wait timeout after %s for state=%s", st.timeout, st.State)
 	ctx, cancel := context.WithTimeoutCause(ctx, st.timeout, timeout)
 	defer cancel()
+	deadline, _ := ctx.Deadline()
 	for {
 		if err := context.Cause(ctx); err != nil {
 			return err
@@ -159,10 +160,18 @@ func (st automationWait) execute(ctx context.Context, _ *native.Config) error {
 		if strings.ToLower(strings.TrimSpace(np.PlayerState)) == st.State {
 			return nil
 		}
+		// Leave time for another read even on a one-second wait. Avoid a
+		// tight loop near expiry or starting a final read at the deadline.
+		remaining := time.Until(deadline)
+		delay := min(time.Second, max(200*time.Millisecond, remaining/2))
+		if delay >= remaining {
+			<-ctx.Done()
+			return context.Cause(ctx)
+		}
 		select {
 		case <-ctx.Done():
 			return context.Cause(ctx)
-		case <-time.After(time.Second):
+		case <-time.After(delay):
 		}
 	}
 }

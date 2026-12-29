@@ -334,7 +334,7 @@ Shortcuts are omitted. These fields also appear under `plan` in `plan run` and
 `plan volume` JSON output and in their text previews. Alias previews do not search
 playlists or verify persistent IDs.
 
-To change volume, run `homepodctl vol 50` for the default rooms or `homepodctl volume 35 "Living Room"` for a named room. Without defaults or explicit rooms, the command uses the selected outputs in Music.
+To change volume, run `homepodctl vol 50` for the default rooms or `homepodctl volume 35 "Living Room"` for a named room. Without defaults or explicit rooms, AirPlay uses the selected outputs in Music. Native volume requires a room.
 
 </details>
 

@@ -62,7 +62,7 @@ func TestAutomationWaitStopsPolling(t *testing.T) {
 		}
 		calls = 0
 		start = time.Now()
-		if err := wait.execute(t.Context(), nil); err == nil || !strings.Contains(err.Error(), "wait timeout") || calls != 2 || time.Since(start) != wait.timeout {
+		if err := wait.execute(t.Context(), nil); err == nil || !strings.Contains(err.Error(), "wait timeout") || calls != 4 || time.Since(start) != wait.timeout {
 			t.Errorf("expired wait: %v, %d reads after %v", err, calls, time.Since(start))
 		}
 	})
