@@ -42,3 +42,22 @@ runs. With `--json`, these commands can produce useful reports even when they fa
 | `automation run` | A failed execution reports steps on stdout and exits 1. Inspect errors and skipped steps before retrying. Input errors happen before execution and go to stderr. |
 
 See the [exit codes](../README.md#exit-codes) and [output schemas](../README.md#json-schemas).
+
+## Verify output schemas offline
+
+On macOS, run this optional check from the checkout with Go and a Python
+environment containing `jsonschema` 4.25.
+
+```sh
+python3 scripts/check-output-schemas.py
+```
+
+The check builds a temporary CLI, fetches its schemas with `schema --json`
+and tests command responses against draft 2020-12. It uses a temporary
+home and puts only that directory on the CLI’s PATH. Before each command it
+checks that both `osascript` and `shortcuts` resolve to fixture scripts.
+It exercises success and failure responses, including nested plans, skipped
+steps and separate stderr envelopes. It cannot verify live Music permissions,
+Shortcut behavior or audible playback.
+
+For files you write, see the [input schema checks](schemas/README.md#check-the-schemas-during-development).
