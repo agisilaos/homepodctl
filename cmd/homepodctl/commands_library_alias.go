@@ -96,20 +96,16 @@ func cmdAliases(cfg *native.Config, args []string) {
 	jsonOut := flags.boolDefault("json", false)
 	plain := flags.boolDefault("plain", false)
 	rows := buildAliasRows(cfg)
+	if jsonOut {
+		writeJSON(rows)
+		return
+	}
 	if len(rows) == 0 {
-		if jsonOut {
-			writeJSON([]aliasRow{})
-			return
-		}
 		if path, missing := missingAliasConfig(); missing {
 			fmt.Fprintf(checkedOutput{os.Stdout}, "No aliases configured. Run `homepodctl config-init` to create %s\n", path)
 			return
 		}
 		fmt.Fprintln(checkedOutput{os.Stdout}, "No aliases configured in config.json")
-		return
-	}
-	if jsonOut {
-		writeJSON(rows)
 		return
 	}
 	checkTableOutput(printAliasesTable(os.Stdout, rows, plain))

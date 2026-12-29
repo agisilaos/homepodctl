@@ -5,7 +5,6 @@ import (
 	"io"
 	"math"
 	"os"
-	"sort"
 	"strings"
 	"text/tabwriter"
 
@@ -135,12 +134,7 @@ type aliasRow struct {
 }
 
 func buildAliasRows(cfg *native.Config) []aliasRow {
-	names := make([]string, 0, len(cfg.Aliases))
-	for name := range cfg.Aliases {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-
+	names := sortedKeys(cfg.Aliases)
 	rows := make([]aliasRow, 0, len(names))
 	for _, name := range names {
 		a := cfg.Aliases[name]

@@ -2,8 +2,6 @@ package main
 
 import (
 	"fmt"
-	"maps"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -18,8 +16,8 @@ func validateConfigValues(cfg *native.Config) []string {
 	if cfg.Defaults.Volume != nil && (*cfg.Defaults.Volume < 0 || *cfg.Defaults.Volume > 100) {
 		issues = append(issues, fmt.Sprintf("defaults.volume must be 0..100, got %d", *cfg.Defaults.Volume))
 	}
-	issues = appendRoomIssues(issues, "defaults", cfg.Defaults.Rooms)
-	for _, name := range slices.Sorted(maps.Keys(cfg.Aliases)) {
+	issues = appendRoomIssues(issues, "defaults", "", cfg.Defaults.Rooms)
+	for _, name := range sortedKeys(cfg.Aliases) {
 		a := cfg.Aliases[name]
 		if strings.TrimSpace(name) == "" {
 			issues = append(issues, "aliases key must be non-empty")
@@ -27,17 +25,17 @@ func validateConfigValues(cfg *native.Config) []string {
 		if a.Backend != "" && !validBackend(a.Backend) {
 			issues = append(issues, fmt.Sprintf("aliases.%s.backend must be airplay|native, got %q", name, a.Backend))
 		}
-		issues = appendRoomIssues(issues, "aliases."+name, a.Rooms)
+		issues = appendRoomIssues(issues, "aliases.", name, a.Rooms)
 		if a.Volume != nil && (*a.Volume < 0 || *a.Volume > 100) {
 			issues = append(issues, fmt.Sprintf("aliases.%s.volume must be 0..100, got %d", name, *a.Volume))
 		}
 	}
-	for _, room := range slices.Sorted(maps.Keys(cfg.Native.Playlists)) {
+	for _, room := range sortedKeys(cfg.Native.Playlists) {
 		mappings := cfg.Native.Playlists[room]
 		if strings.TrimSpace(room) == "" {
 			issues = append(issues, "native.playlists room key must be non-empty")
 		}
-		for _, playlist := range slices.Sorted(maps.Keys(mappings)) {
+		for _, playlist := range sortedKeys(mappings) {
 			shortcut := mappings[playlist]
 			if strings.TrimSpace(playlist) == "" {
 				issues = append(issues, fmt.Sprintf("native.playlists.%s playlist key must be non-empty", room))
@@ -47,12 +45,12 @@ func validateConfigValues(cfg *native.Config) []string {
 			}
 		}
 	}
-	for _, room := range slices.Sorted(maps.Keys(cfg.Native.VolumeShortcuts)) {
+	for _, room := range sortedKeys(cfg.Native.VolumeShortcuts) {
 		mappings := cfg.Native.VolumeShortcuts[room]
 		if strings.TrimSpace(room) == "" {
 			issues = append(issues, "native.volumeShortcuts room key must be non-empty")
 		}
-		for _, volStr := range slices.Sorted(maps.Keys(mappings)) {
+		for _, volStr := range sortedKeys(mappings) {
 			shortcut := mappings[volStr]
 			n, err := strconv.Atoi(volStr)
 			if err != nil || n < 0 || n > 100 {
@@ -66,10 +64,10 @@ func validateConfigValues(cfg *native.Config) []string {
 	return issues
 }
 
-func appendRoomIssues(issues []string, path string, rooms []string) []string {
+func appendRoomIssues(issues []string, prefix, name string, rooms []string) []string {
 	for i, room := range rooms {
 		if strings.TrimSpace(room) == "" {
-			issues = append(issues, fmt.Sprintf("%s.rooms[%d] must be non-empty", path, i))
+			issues = append(issues, fmt.Sprintf("%s%s.rooms[%d] must be non-empty", prefix, name, i))
 		}
 	}
 	return issues

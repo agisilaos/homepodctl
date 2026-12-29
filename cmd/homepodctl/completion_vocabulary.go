@@ -61,15 +61,6 @@ var completionDescriptions = map[string]string{
 	"--strict": "Check supplied AirPlay defaults before saving",
 }
 
-func sortedKeys[V any](m map[string]V) []string {
-	keys := make([]string, 0, len(m))
-	for key := range m {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	return keys
-}
-
 func newCompletionVocabulary(values completionValues) completionVocabulary {
 	v := completionVocabulary{groups: map[string][]string{
 		"aliases": values.aliases, "rooms": values.rooms, "playlists": values.playlists,
