@@ -730,6 +730,10 @@ reports the player and outputs separately. These observations cannot establish
 audibility or continued playback. Native play, previews, aliases and automations
 omit confirmation.
 
+A Music read that times out with Apple Event error `-1712` reports
+`connection.music` as `unreachable` in status. Check that Music is responding
+before trying another read. Use `--verbose` for the underlying error.
+
 ### Uncertain playback outcomes
 
 Playback writes and configured Shortcuts run once. A timeout or other failure after
@@ -797,7 +801,20 @@ Start with the [user quickstart](docs/automation/quickstart-user.md) or [agent q
 `automation init` and `automation validate` work even if config.json is malformed. Planning and execution still load your saved defaults.
 
 Preview a routine from stdin with `homepodctl plan automation run -f - --json < routine.yaml`.
-The wrapper returns the dry run under `plan`. A failed child exits through the wrapper with code 1.
+The wrapper checks the child’s dry-run result before returning it under `plan`.
+A child failure exits with code 1 (`GENERIC_ERROR` in JSON). The message
+includes the child's error code, exit status and explanation when available.
+For example, `homepodctl plan native-run` reports a child `USAGE_ERROR`
+with exit 2. Run `homepodctl native-run --dry-run` directly to get that exit
+status, or use `homepodctl --verbose plan native-run` for raw diagnostics.
+
+Try these previews with explicit rooms to avoid a live route lookup.
+
+```sh
+homepodctl plan volume 0 --room "Living Room" --json
+homepodctl plan play --playlist "Focus" --room "Living Room" --shuffle=false --json
+```
+
 Invalid boolean flags fail before the CLI reads stdin, including on dry runs.
 For `play`, set `defaults.rooms` in the routine or config. A `rooms` list on a `play` step fails validation before any step runs.
 Room lists in defaults, `out.set` and `volume.set` reject null or blank entries.

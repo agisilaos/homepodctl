@@ -124,7 +124,7 @@ func inferStatusConnection(err error) statusConnection {
 	case automationDenied(output):
 		c.Music = "connected"
 		c.Automation = "denied"
-	case musicUnreachable(output):
+	case appleEventTimedOut(output), musicUnreachable(output):
 		c.Music = "unreachable"
 	default:
 		c.Music = "error"

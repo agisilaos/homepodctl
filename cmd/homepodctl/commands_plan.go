@@ -10,6 +10,8 @@ import (
 	"strings"
 )
 
+const planUsage = "usage: homepodctl plan <run|play|volume|vol|native-run|out set|automation run> [args] [--json]"
+
 type planResponse struct {
 	OK      bool           `json:"ok"`
 	Command string         `json:"command"`
@@ -23,7 +25,7 @@ func cmdPlan(args []string) {
 		die(err)
 	}
 	if len(pos) < 1 {
-		die(usageErrf("usage: homepodctl plan <run|play|volume|vol|native-run|out set|automation run> [args] [--json]"))
+		die(usageErrf(planUsage))
 	}
 
 	targetCmd, targetArgs, err := normalizePlanTarget(pos[0], pos[1:])
@@ -63,7 +65,7 @@ func scanPlanArgs(args []string, jsonOut, tolerateErrors bool) (bool, []string, 
 		}
 		if arg == "-h" || arg == "--help" {
 			if !tolerateErrors {
-				return false, nil, usageErrf("usage: homepodctl plan <run|play|volume|vol|native-run|out set|automation run> [args] [--json]")
+				return false, nil, usageErrf(planUsage)
 			}
 			i++
 			continue
@@ -168,6 +170,14 @@ func runPlanTarget(cmd string, args []string) (map[string]any, error) {
 
 	if err := child.Run(); err != nil {
 		msg := strings.TrimSpace(stderr.String())
+		// The wrapper has its own exit status. Preserve the child's diagnosis
+		// without embedding a second JSON document in the message.
+		var failure jsonErrorResponse
+		if !verbose && json.Unmarshal(stderr.Bytes(), &failure) == nil && !failure.OK &&
+			failure.Error.Code != "" && failure.Error.Message != "" && failure.Error.ExitCode > 0 {
+			detail := failure.Error
+			return nil, fmt.Errorf("plan target failed (%s, exit %d): %s", detail.Code, detail.ExitCode, detail.Message)
+		}
 		if msg == "" {
 			msg = strings.TrimSpace(stdout.String())
 		}
@@ -177,13 +187,34 @@ func runPlanTarget(cmd string, args []string) (map[string]any, error) {
 		return nil, fmt.Errorf("plan target failed: %s", msg)
 	}
 
-	out := bytes.TrimSpace(stdout.Bytes())
+	return decodePlanPreview(cmd, stdout.Bytes())
+}
+
+func decodePlanPreview(cmd string, output []byte) (map[string]any, error) {
+	out := bytes.TrimSpace(output)
 	if len(out) == 0 {
 		return nil, errors.New("plan target returned empty output")
 	}
 	var payload map[string]any
 	if err := json.Unmarshal(out, &payload); err != nil {
 		return nil, fmt.Errorf("plan target did not return valid JSON: %w", err)
+	}
+	if payload == nil || payload["ok"] != true {
+		return nil, errors.New("plan target did not return a successful preview")
+	}
+	if cmd == "automation" {
+		steps, _ := payload["steps"].([]any)
+		if payload["mode"] != "dry-run" || len(steps) == 0 || countObjects(steps) != len(steps) {
+			return nil, errors.New("plan target did not return an automation dry run with steps")
+		}
+	} else {
+		action := cmd
+		if cmd == "out" {
+			action = "out.set"
+		}
+		if payload["dryRun"] != true || payload["action"] != action {
+			return nil, fmt.Errorf("plan target did not return a dry run for %s", action)
+		}
 	}
 	return payload, nil
 }

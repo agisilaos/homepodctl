@@ -177,6 +177,8 @@ func friendlyScriptError(output string) string {
 	switch {
 	case automationDenied(o):
 		return "Music automation is not permitted. Grant Automation permission to your terminal/binary in System Settings."
+	case appleEventTimedOut(o):
+		return "Music timed out. Check that Music is responding with `homepodctl status`."
 	case musicUnreachable(o):
 		return "Could not connect to Music app. Open Music and retry. Use --verbose for backend details."
 	case strings.Contains(o, "airplay device"):
@@ -190,6 +192,10 @@ func friendlyScriptError(output string) string {
 
 func automationDenied(lower string) bool {
 	return strings.Contains(lower, "not authorised") || strings.Contains(lower, "not authorized") || strings.Contains(lower, "not permitted")
+}
+
+func appleEventTimedOut(lower string) bool {
+	return strings.Contains(lower, "(-1712)") || strings.Contains(lower, "appleevent timed out")
 }
 
 func musicUnreachable(lower string) bool {
