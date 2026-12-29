@@ -374,18 +374,18 @@ func (m tuiModel) renderNotice(width int) string {
 }
 
 func (m tuiModel) renderStatus(width int) string {
-	left := "● Music connected"
+	left, compact := "● Music connected", "● connected"
 	color := tuiColorGreen
 	switch {
 	case m.connecting():
-		left, color = "Connecting to Music…", tuiColorBlue
+		left, compact, color = "Connecting to Music…", "Connecting", tuiColorBlue
 	case m.snapshot == nil:
-		left, color = "! Music disconnected · retrying", tuiColorOrange
+		left, compact, color = "! Music disconnected · retrying", "! disconnected", tuiColorOrange
 		if width < 52 {
 			left = "! Disconnected · retrying"
 		}
 	case m.stale:
-		left, color = "! Snapshot stale · retrying", tuiColorOrange
+		left, compact, color = "! Snapshot stale · retrying", "! stale", tuiColorOrange
 	case !m.lastUpdated.IsZero():
 		age := relativeRefreshAge(m.lastUpdated)
 		left = "● Music connected · refreshed " + age
@@ -393,15 +393,23 @@ func (m tuiModel) renderStatus(width int) string {
 			left = "● Music connected · " + age
 		}
 	}
+	const essentials = "? help  q quit"
 	if m.opts.verbose && m.lastAction != "" {
-		left += fmt.Sprintf(" · %s %s", tuiText(m.lastAction), m.lastTiming.Round(time.Millisecond))
+		action := tuiText(m.lastAction)
+		timing := " " + m.lastTiming.Round(time.Millisecond).String()
+		budget := width - lipgloss.Width(essentials) - 5
+		if lipgloss.Width(left+" · "+action+timing) > budget {
+			left = compact
+			action = clipRunes(action, budget-lipgloss.Width(left+" · "+timing))
+		}
+		left += " · " + action + timing
 	}
 	right := "space play/pause  x route  ± volume  ? help  q quit"
 	if width < 110 {
 		right = "space play/pause  ? help  q quit"
 	}
 	if width < 72 || lipgloss.Width(left)+lipgloss.Width(right)+5 > width {
-		right = "? help  q quit"
+		right = essentials
 	}
 	left = clipRunes(left, width-lipgloss.Width(right)-5)
 	return joinTUISides("  "+m.paint(color, left), m.paint(tuiColorMuted, right)+"  ", width)
@@ -446,7 +454,7 @@ func (m tuiModel) renderCanvas(lines []string, width, height int) string {
 			continue
 		}
 		background := tuiColorMidnight
-		if index == 0 || index == len(lines)-1 {
+		if index == 0 || index == len(rows)-1 {
 			background = tuiColorMidnightDeep
 		}
 		style := lipgloss.NewStyle().Foreground(lipgloss.Color(tuiColorText)).Background(lipgloss.Color(background))

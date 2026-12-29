@@ -11,6 +11,7 @@ import (
 	"github.com/agisilaos/homepodctl/internal/music"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/muesli/termenv"
 )
 
 func checkCanvas(t *testing.T, m tuiModel) string {
@@ -133,6 +134,38 @@ func TestDashboardCompactFooter(t *testing.T) {
 	m.snapshot = nil
 	if text := m.renderStatus(48); !strings.Contains(text, "retrying") || !strings.Contains(text, "q quit") {
 		t.Error(text)
+	}
+}
+
+func TestDashboardCompactTimings(t *testing.T) {
+	m := readyTUIModel(&fakeTUIPlaybackService{})
+	m.opts.verbose = true
+	m.lastTiming = 127 * time.Millisecond
+	for _, action := range []string{"Refresh", "Set Living Room volume"} {
+		m.lastAction = action
+		text := m.renderStatus(48)
+		for _, want := range []string{"connected", strings.Fields(action)[0], "127ms", "? help", "q quit"} {
+			if !strings.Contains(text, want) {
+				t.Errorf("missing %s in %q", want, text)
+			}
+		}
+	}
+}
+
+func TestDashboardResizedBackgrounds(t *testing.T) {
+	profile := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	t.Cleanup(func() { lipgloss.SetColorProfile(profile) })
+	m := readyTUIModel(&fakeTUIPlaybackService{})
+	m.opts.noColor = false
+	for _, height := range []int{2, 6} {
+		rows := strings.Split(m.renderCanvas([]string{"Title", "Body", "Footer"}, 20, height), "\n")
+		for i, line := range rows {
+			isEdge := i == 0 || i == height-1
+			if strings.Contains(line, "48;2;9;11;16m") != isEdge {
+				t.Errorf("wrong canvas background on row %d of %d: %q", i, height, line)
+			}
+		}
 	}
 }
 

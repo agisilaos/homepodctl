@@ -63,7 +63,7 @@ The elapsed clock can still advance.
 
 The Midnight + Music palette reserves pink for playback, blue for focus and routing, yellow for pending changes, orange for errors or unavailable Rooms, and green for live connectivity. Text and symbols duplicate every color-coded state. Set `NO_COLOR` to disable color.
 
-Global `--verbose` adds the most recent operation and duration to the status line without writing diagnostics over the alternate screen. Global `--quiet` suppresses routine success notices but never hides errors, stale-state warnings, or observation-boundary messages.
+Global `--verbose` adds the most recent operation and duration to the status line. On narrow screens the dashboard omits the refresh age and shortens long operation names to keep the duration visible. Global `--quiet` suppresses routine success notices but never hides errors, stale-state warnings, or observation-boundary messages.
 
 The layout condenses as the terminal narrows. Below 48 columns or 14 rows it shows a minimum-size message instead of rendering a misleading or clipped dashboard. The alternate screen is restored when the program exits.
 

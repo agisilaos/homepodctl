@@ -733,9 +733,11 @@ reports the player and outputs separately. These observations cannot establish
 audibility or continued playback. Native play, previews, aliases and automations
 omit confirmation.
 
-A Music read that times out with Apple Event error `-1712` reports
-`connection.music` as `unreachable` in status. Check that Music is responding
-before trying another read. Use `--verbose` for the underlying error.
+If the player read fails with Apple Event timeout `-1712`, status reports
+`connection.music` as `unreachable`. A successful player read can still
+report `connected` without output details if device discovery fails.
+Run `homepodctl devices` to check the route separately. Use `--verbose`
+for the underlying error.
 
 ### Uncertain playback outcomes
 
