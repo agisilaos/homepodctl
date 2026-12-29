@@ -9,6 +9,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/agisilaos/homepodctl/internal/inputdiag"
 )
 
 const playlistJSONHandler = `
@@ -39,20 +41,25 @@ end tell
 return playlistColumns(ids, titles, smartFlags, geniusFlags, finalIDs)
 `
 
-func ListUserPlaylists(ctx context.Context, query string, limit int) ([]UserPlaylist, error) {
-	needle := strings.ToLower(strings.TrimSpace(query))
+type playlistRecord = struct {
+	PersistentID *string `json:"persistentID"`
+	Name         *string `json:"name"`
+	Smart        *bool   `json:"smart"`
+	Genius       *bool   `json:"genius"`
+}
+
+func playlistFromRecord(p playlistRecord) UserPlaylist {
+	return UserPlaylist{PersistentID: *p.PersistentID, Name: *p.Name, Smart: *p.Smart, Genius: *p.Genius}
+}
+
+func readPlaylistRecords(ctx context.Context) ([]playlistRecord, error) {
 	out, err := runMusicRead(ctx, playlistExec)
 	if err != nil {
 		return nil, err
 	}
-	var records []struct {
-		PersistentID *string `json:"persistentID"`
-		Name         *string `json:"name"`
-		Smart        *bool   `json:"smart"`
-		Genius       *bool   `json:"genius"`
-	}
+	var records []playlistRecord
 	if err := json.Unmarshal(out, &records); err != nil {
-		return nil, fmt.Errorf("decode playlist metadata: %w", err)
+		return nil, fmt.Errorf("decode playlist metadata: %w", inputdiag.JSON(out, 0, err))
 	}
 	if records == nil {
 		return nil, fmt.Errorf("playlist metadata must be an array")
@@ -62,6 +69,15 @@ func ListUserPlaylists(ctx context.Context, query string, limit int) ([]UserPlay
 		if p.PersistentID == nil || strings.TrimSpace(*p.PersistentID) == "" || p.Name == nil || p.Smart == nil || p.Genius == nil {
 			return nil, fmt.Errorf("playlist metadata record %d requires persistentID, name, smart, and genius", i+1)
 		}
+	}
+	return records, nil
+}
+
+func ListUserPlaylists(ctx context.Context, query string, limit int) ([]UserPlaylist, error) {
+	needle := strings.ToLower(strings.TrimSpace(query))
+	records, err := readPlaylistRecords(ctx)
+	if err != nil {
+		return nil, err
 	}
 	capacity := len(records)
 	if limit > 0 {
@@ -75,7 +91,7 @@ func ListUserPlaylists(ctx context.Context, query string, limit int) ([]UserPlay
 		if needle != "" && !strings.Contains(strings.ToLower(*p.Name), needle) {
 			continue
 		}
-		playlists = append(playlists, UserPlaylist{PersistentID: *p.PersistentID, Name: *p.Name, Smart: *p.Smart, Genius: *p.Genius})
+		playlists = append(playlists, playlistFromRecord(p))
 		if limit > 0 && len(playlists) >= limit {
 			break
 		}
@@ -89,19 +105,26 @@ func SearchUserPlaylists(ctx context.Context, query string) ([]UserPlaylist, err
 	if query == "" {
 		return nil, fmt.Errorf("query is required")
 	}
-	all, err := ListUserPlaylists(ctx, "", 0)
+	records, err := readPlaylistRecords(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	target := strings.ToLower(canonicalizeName(query))
+	return rankPlaylists(records, strings.ToLower(canonicalizeName(query))), nil
+}
+
+// rankPlaylists expects validated records and a normalized target.
+func rankPlaylists(records []playlistRecord, target string) []UserPlaylist {
+	if target == "" {
+		return []UserPlaylist{}
+	}
 	type match struct {
 		index, score, length int
 		name                 string
 	}
-	matches := make([]match, 0, len(all))
-	for i, p := range all {
-		canonical := canonicalizeName(p.Name)
+	var matches []match
+	for i, p := range records {
+		canonical := canonicalizeName(*p.Name)
 		lower := strings.ToLower(canonical)
 		score := scoreMatch(target, lower)
 		if score == 0 {
@@ -109,8 +132,11 @@ func SearchUserPlaylists(ctx context.Context, query string) ([]UserPlaylist, err
 		}
 		// The final tie breaker uses the original spacing and joiners.
 		name := lower
-		if canonical != p.Name {
-			name = strings.ToLower(p.Name)
+		if canonical != *p.Name {
+			name = strings.ToLower(*p.Name)
+		}
+		if matches == nil {
+			matches = make([]match, 0, len(records))
 		}
 		matches = append(matches, match{i, score, utf8.RuneCountInString(canonical), name})
 	}
@@ -121,16 +147,16 @@ func SearchUserPlaylists(ctx context.Context, query string) ([]UserPlaylist, err
 		if a.length != b.length {
 			return cmp.Compare(a.length, b.length)
 		}
-		if a.name != b.name {
-			return strings.Compare(a.name, b.name)
+		if order := strings.Compare(a.name, b.name); order != 0 {
+			return order
 		}
 		return cmp.Compare(a.index, b.index)
 	})
 	out := make([]UserPlaylist, len(matches))
 	for i, m := range matches {
-		out[i] = all[m.index]
+		out[i] = playlistFromRecord(records[m.index])
 	}
-	return out, nil
+	return out
 }
 
 // Return the original string if its spacing and presentation need no changes.

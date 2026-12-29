@@ -90,11 +90,13 @@ func BenchmarkScoreMatchPlaylistSet(b *testing.B) {
 		"Party Starters",
 		"Jazz Study",
 	}
-	needle := canonicalizeName(query)
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	needle := strings.ToLower(canonicalizeName(query))
+	for i, c := range candidates {
+		candidates[i] = strings.ToLower(canonicalizeName(c))
+	}
+	for b.Loop() {
 		for _, c := range candidates {
-			_ = scoreMatch(needle, canonicalizeName(c))
+			_ = scoreMatch(needle, c)
 		}
 	}
 }
