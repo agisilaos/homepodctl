@@ -177,12 +177,12 @@ func friendlyScriptError(output string) string {
 	switch {
 	case automationDenied(o):
 		return "Music automation is not permitted. Grant Automation permission to your terminal/binary in System Settings."
+	case musicUnreachable(o):
+		return "Could not connect to Music app. Open Music and retry. Use --verbose for backend details."
 	case strings.Contains(o, "airplay device"):
 		return "AirPlay device lookup failed. Run `homepodctl devices` and use the exact room name."
 	case strings.Contains(o, "user playlist") && (strings.Contains(o, "can't get") || strings.Contains(o, "can’t get") || strings.Contains(o, "cannot get")):
 		return "Playlist lookup failed. Run `homepodctl playlists` to find an available playlist, or `homepodctl setup --choose` to update your default."
-	case musicUnreachable(o):
-		return "Could not connect to Music app. Open Music and retry. Use --verbose for backend details."
 	default:
 		return ""
 	}

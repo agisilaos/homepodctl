@@ -78,7 +78,13 @@ func TestDeviceJSONPreservesSource(t *testing.T) {
 }
 
 func TestMusicUnreachableMessages(t *testing.T) {
-	for _, msg := range []string{"Can’t get application \"Music\"", "Cannot get application \"Music\"", "Application isn't running"} {
+	for _, msg := range []string{
+		"Can’t get application \"Music\"",
+		"Cannot get application \"Music\"",
+		"Application isn't running",
+		"AirPlay device: Connection invalid",
+		"Can't get user playlist: Connection invalid",
+	} {
 		err := &music.ScriptError{Err: errors.New("failed"), Output: msg}
 		if got := inferStatusConnection(err); got.Music != "unreachable" || !strings.Contains(got.Message, "Open Music") {
 			t.Errorf("%s: %+v", msg, got)

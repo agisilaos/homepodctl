@@ -726,8 +726,11 @@ Start with the [user quickstart](docs/automation/quickstart-user.md) or [agent q
 Preview a routine from stdin with `homepodctl plan automation run -f - --json < routine.yaml`.
 The wrapper returns the dry run under `plan`. A failed child exits through the wrapper with code 1.
 Invalid boolean flags fail before the CLI reads stdin, including on dry runs.
-Room lists in defaults, `out.set` and `volume.set` reject null or blank entries. Omit `rooms` to use the usual fallback. Wait steps stop
-polling on cancellation and shorten the final delay to the remaining wait time.
+Room lists in defaults, `out.set` and `volume.set` reject null or blank entries.
+Each `out.set` step requires its own nonempty list of rooms. A `volume.set` step
+without rooms uses file defaults, then config defaults. If both are empty,
+AirPlay infers selected outputs and native volume fails for lack of rooms.
+Wait steps stop polling on cancellation and shorten the final delay to the remaining wait time.
 
 Inspect the [preset templates](docs/automation/presets/) before running them.
 
