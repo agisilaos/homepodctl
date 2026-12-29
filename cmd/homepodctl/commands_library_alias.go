@@ -55,7 +55,7 @@ func cmdPlaylists(ctx context.Context, args []string) {
 	jsonOut := flags.boolDefault("json", false)
 	plain := flags.boolDefault("plain", false)
 
-	playlists, err := music.ListUserPlaylists(ctx, query, limit)
+	playlists, err := listUserPlaylists(ctx, query, limit)
 	if err != nil {
 		die(err)
 	}
@@ -92,12 +92,9 @@ func cmdAliases(cfg *native.Config, args []string) {
 			writeJSON([]aliasRow{})
 			return
 		}
-		path, _ := native.ConfigPath()
-		if path != "" {
-			if _, err := os.Stat(path); err != nil {
-				fmt.Fprintf(checkedOutput{os.Stdout}, "No aliases configured. Run `homepodctl config-init` to create %s\n", path)
-				return
-			}
+		if path, missing := missingAliasConfig(); missing {
+			fmt.Fprintf(checkedOutput{os.Stdout}, "No aliases configured. Run `homepodctl config-init` to create %s\n", path)
+			return
 		}
 		fmt.Fprintln(checkedOutput{os.Stdout}, "No aliases configured in config.json")
 		return
@@ -109,6 +106,24 @@ func cmdAliases(cfg *native.Config, args []string) {
 	if err := printAliasesTable(os.Stdout, rows, plain); err != nil {
 		die(&stdoutError{cause: err, code: exitGeneric})
 	}
+}
+
+func missingAliasConfig() (string, bool) {
+	path, err := configPath()
+	if err != nil || path == "" {
+		return "", false
+	}
+	_, err = os.Stat(path)
+	return path, os.IsNotExist(err)
+}
+
+// A Shortcut bypasses playlist selection. Native mappings prefer an exact
+// name, while AirPlay gives a pinned ID priority over a search query.
+func aliasPlaylistID(a native.Alias, backend string) string {
+	if a.Shortcut != "" || (backend == "native" && a.Playlist != "") {
+		return ""
+	}
+	return a.PlaylistID
 }
 
 func aliasDestination(a native.Alias, defaults native.DefaultsConfig) (string, []string) {
@@ -138,18 +153,15 @@ func cmdRun(ctx context.Context, cfg *native.Config, args []string) {
 	aliasName := positionals[0]
 	a, ok := cfg.Aliases[aliasName]
 	if !ok {
-		path, _ := native.ConfigPath()
-		if path != "" {
-			if _, err := os.Stat(path); err != nil {
-				die(usageErrf("unknown alias: %q (no config found; run `homepodctl config-init` to create %s)", aliasName, path))
-			}
+		if path, missing := missingAliasConfig(); missing {
+			die(usageErrf("unknown alias: %q (no config found; run `homepodctl config-init` to create %s)", aliasName, path))
 		}
 		die(usageErrf("unknown alias: %q (run `homepodctl aliases` or edit config.json)", aliasName))
 	}
 	backend, rooms := aliasDestination(a, cfg.Defaults)
 	if a.Shortcut != "" {
 		if !opts.DryRun {
-			if err := native.RunShortcut(ctx, a.Shortcut); err != nil {
+			if err := runNativeShortcut(ctx, a.Shortcut); err != nil {
 				die(err)
 			}
 		}
@@ -170,20 +182,18 @@ func cmdRun(ctx context.Context, cfg *native.Config, args []string) {
 		if volume == nil {
 			volume = cfg.Defaults.Volume
 		}
+		out := actionResult{
+			DryRun: opts.DryRun, Backend: backend, Rooms: rooms,
+			Playlist: a.Playlist, PlaylistID: aliasPlaylistID(a, backend),
+			Volume: volume, Shuffle: a.Shuffle,
+		}
 		if opts.DryRun {
-			writeActionOutput("run", opts.JSON, opts.Plain, actionResult{
-				DryRun:     true,
-				Backend:    backend,
-				Rooms:      rooms,
-				Playlist:   a.Playlist,
-				PlaylistID: a.PlaylistID,
-				Volume:     volume,
-				Shuffle:    a.Shuffle,
-			})
+			writeActionOutput("run", opts.JSON, opts.Plain, out)
 			return
 		}
-		id := a.PlaylistID
+		id := out.PlaylistID
 		if id != "" {
+			out.Playlist = "" // The configured query was not used.
 			id, err = resolveExistingPlaylistID(ctx, id)
 			if err != nil {
 				die(err)
@@ -220,10 +230,9 @@ func cmdRun(ctx context.Context, cfg *native.Config, args []string) {
 				die(err)
 			}
 		}
-		writeActionOutput("run", opts.JSON, opts.Plain, actionResult{
-			Backend: backend, Rooms: rooms, PlaylistID: a.PlaylistID, Volume: volume, Shuffle: a.Shuffle,
-			NowPlaying: bestEffortNowPlaying(ctx),
-		})
+		out.PlaylistID = id
+		out.NowPlaying = bestEffortNowPlaying(ctx)
+		writeActionOutput("run", opts.JSON, opts.Plain, out)
 	case "native":
 		if len(rooms) == 0 {
 			die(fmt.Errorf("alias %q requires rooms (set defaults.rooms or alias.rooms)", aliasName))
@@ -231,34 +240,26 @@ func cmdRun(ctx context.Context, cfg *native.Config, args []string) {
 		if a.Playlist == "" && a.PlaylistID == "" {
 			die(fmt.Errorf("alias %q requires playlist (native mapping is per room+playlist)", aliasName))
 		}
-		name := a.Playlist
+		out := actionResult{
+			DryRun: opts.DryRun, Backend: backend, Rooms: rooms,
+			Playlist: a.Playlist, PlaylistID: aliasPlaylistID(a, backend),
+		}
 		if opts.DryRun {
-			if name == "" {
-				name = a.PlaylistID
+			if out.Playlist == "" {
+				out.Playlist = out.PlaylistID // Preserve the existing preview label.
 			}
-			writeActionOutput("run", opts.JSON, opts.Plain, actionResult{
-				DryRun:   true,
-				Backend:  backend,
-				Rooms:    rooms,
-				Playlist: name,
-			})
-			return
-		}
-		if name == "" {
-			name, err = findPlaylistNameByID(ctx, a.PlaylistID)
-			if err != nil {
-				die(err)
+		} else {
+			if out.Playlist == "" {
+				out.Playlist, err = findPlaylistNameByID(ctx, out.PlaylistID)
+				if err != nil {
+					die(err)
+				}
+			}
+			if err := runNativePlaylistShortcuts(ctx, cfg, rooms, out.Playlist); err != nil {
+				die(fmt.Errorf("%w (edit config)", err))
 			}
 		}
-		if err := runNativePlaylistShortcuts(ctx, cfg, rooms, name); err != nil {
-			die(fmt.Errorf("%w (edit config)", err))
-		}
-		writeActionOutput("run", opts.JSON, opts.Plain, actionResult{
-			DryRun:   opts.DryRun,
-			Backend:  backend,
-			Rooms:    rooms,
-			Playlist: name,
-		})
+		writeActionOutput("run", opts.JSON, opts.Plain, out)
 	default:
 		die(fmt.Errorf("unknown backend in alias %q: %q", aliasName, backend))
 	}

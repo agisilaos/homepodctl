@@ -471,6 +471,16 @@ editing. List configured aliases:
 homepodctl aliases
 ```
 
+Compare `homepodctl aliases --json` with `homepodctl run bed-example --dry-run --json`
+before playing. A direct Shortcut takes priority. AirPlay prefers `playlistId`
+over a search query. Native aliases prefer the exact playlist name over an ID.
+The human table shows the effective target. JSON keeps the original `target`
+label and adds `playlistId` when the ID takes priority. Plain output keeps the label.
+
+After an AirPlay query, `run --json` includes the query and the playlist ID actually
+used. Native ID-only aliases include the ID in previews and the resolved name
+after lookup. Previews never look up playlists.
+
 Run an alias from your config:
 
 ```sh
