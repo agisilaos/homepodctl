@@ -126,6 +126,7 @@ steps:
   - required: `rooms` (non-empty list)
 - `play`: start playlist.
   - required: exactly one of `query` or `playlistId`
+  - set `defaults.rooms` for playback. A step-level `rooms` list, even `[]`, fails validation before execution.
 - `volume.set`: set volume.
   - required: `value` (`0..100`)
   - optional: `rooms` (each name must be nonblank, fallback rules apply for an empty or omitted list)

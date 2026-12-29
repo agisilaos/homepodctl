@@ -48,7 +48,16 @@ func cmdVolume(ctx context.Context, cfg *native.Config, name string, args []stri
 	if !validBackend(backend) {
 		die(usageErrf("unknown backend: %q", backend))
 	}
-	if backend == "airplay" && len(rooms) == 0 {
+	if backend == "native" {
+		if len(rooms) == 0 {
+			die(usageErrf("native volume requires a room (pass --room <name> or set defaults.rooms)"))
+		}
+		for _, room := range rooms {
+			if strings.TrimSpace(room) == "" {
+				die(usageErrf("native volume requires nonblank room names (check --room and defaults.rooms)"))
+			}
+		}
+	} else if len(rooms) == 0 {
 		rooms = inferSelectedOutputs(ctx)
 		if len(rooms) == 0 {
 			die(usageErrf("no rooms provided (pass room names, use `homepodctl config set defaults.rooms <room>`, or select outputs in Music.app / `homepodctl out set`)"))

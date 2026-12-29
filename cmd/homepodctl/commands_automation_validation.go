@@ -128,6 +128,9 @@ func validateAutomationStep(i int, st automationStep) error {
 		}
 		return validateAutomationRooms(path, st.Rooms)
 	case "play":
+		if st.Rooms != nil {
+			return automationValidationErrf("%s.rooms: play does not support a room list here, use defaults.rooms", path)
+		}
 		hasQ := strings.TrimSpace(st.Query) != ""
 		hasID := strings.TrimSpace(st.PlaylistID) != ""
 		if hasQ == hasID {

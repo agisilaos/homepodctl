@@ -197,6 +197,7 @@ Usage:
 
 Notes:
   - If no rooms are provided, homepodctl uses defaults.rooms; if empty it uses Music.app’s currently selected outputs (airplay).
+  - Native volume requires a nonblank room name from arguments or defaults.rooms, even in previews.
   - Previews and JSON results include the requested volume, including 0. Native previews do not check Shortcut mappings.
 
 Examples:
@@ -346,6 +347,7 @@ Notes:
   - validate checks the file without applying config defaults or checking live state.
   - plan and run --dry-run compile the same offline recipe using file/config defaults.
   - Use --json to inspect resolved steps; human output shows a summary and step outcomes.
+  - Set rooms for play in defaults.rooms. A room list on a play step fails validation.
   - Playlist searches, native playlist-ID lookups, current-output inference, and native mapping checks happen only when the relevant step executes.
   - A successful preview does not guarantee devices, playlists, permissions, or Shortcuts are available.
   - run executes sequentially, stops on the first failed step, and marks later steps skipped.

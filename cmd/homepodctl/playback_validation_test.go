@@ -119,10 +119,10 @@ func TestAutomationPlaylistFailureRetainsEarlierStepsAndSkipsLaterSteps(t *testi
 	r.lookupErr = errors.New("playlist missing")
 	plan := mustCompileAutomation(t, &native.Config{}, &automationFile{
 		Version: "1", Name: "failure",
-		Defaults: automationDefaults{Volume: intPtr(30), Shuffle: boolPtr(true)},
+		Defaults: automationDefaults{Rooms: []string{"Bedroom"}, Volume: intPtr(30), Shuffle: boolPtr(true)},
 		Steps: []automationStep{
 			{Type: "out.set", Rooms: []string{"Kitchen"}},
-			{Type: "play", PlaylistID: "A", Rooms: []string{"Bedroom"}},
+			{Type: "play", PlaylistID: "A"},
 			{Type: "volume.set", Rooms: []string{"Kitchen"}, Value: intPtr(50)},
 		},
 	})

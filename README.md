@@ -515,6 +515,8 @@ Music.app before selecting the configured Shortcut. Native `play` does not apply
 volume or shuffle options and does not use `--choose`; those options affect
 AirPlay playback only. Supplied option values are still validated on both backends.
 
+Native `volume` and `vol` require at least one room, even for previews. Pass a room name or set `defaults.rooms`. Blank room names are invalid.
+
 Before a multi-room native playlist or volume action runs, `homepodctl` resolves the Shortcut mapping for every requested room. A missing mapping prevents all Shortcut executions. This is not transactional: if a Shortcut fails at runtime, earlier Shortcuts may already have succeeded.
 
 </details>
@@ -728,6 +730,7 @@ Start with the [user quickstart](docs/automation/quickstart-user.md) or [agent q
 Preview a routine from stdin with `homepodctl plan automation run -f - --json < routine.yaml`.
 The wrapper returns the dry run under `plan`. A failed child exits through the wrapper with code 1.
 Invalid boolean flags fail before the CLI reads stdin, including on dry runs.
+For `play`, set `defaults.rooms` in the routine or config. A `rooms` list on a `play` step fails validation before any step runs.
 Room lists in defaults, `out.set` and `volume.set` reject null or blank entries.
 Each `out.set` step requires its own nonempty list of rooms. A `volume.set` step
 without rooms uses file defaults, then config defaults. If both are empty,
