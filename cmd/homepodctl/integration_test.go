@@ -262,6 +262,13 @@ func TestCLIConfigValidationExitStatus(t *testing.T) {
 
 func TestCLIAutomationCommands(t *testing.T) {
 	cli := newCLIHarness(t)
+	dir := t.TempDir()
+	log := filepath.Join(dir, "calls")
+	const script = "#!/bin/sh\necho route >> \"$CALL_LOG\"\necho 'test backend unavailable' >&2\nexit 1\n"
+	if err := os.WriteFile(filepath.Join(dir, "osascript"), []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	cli.env = append(cli.env, "PATH="+dir, "CALL_LOG="+log)
 
 	result := cli.run(t, "automation", "init", "--preset", "morning")
 	if result.ExitCode != 0 {
@@ -300,9 +307,28 @@ func TestCLIAutomationCommands(t *testing.T) {
 		t.Fatalf("automation dry-run json unexpected: %s", result.Stdout)
 	}
 
-	result = cli.run(t, "automation", "run", "-f", routinePath, "--no-input")
-	if result.ExitCode == exitUsage && strings.Contains(result.Stderr, "not implemented yet") {
-		t.Fatalf("automation run should execute now, got old scaffold error: %s", result.Stderr)
+	assertNotCreated(t, log)
+	result = cli.run(t, "automation", "run", "-f", routinePath, "--no-input", "--json")
+	var run struct {
+		OK    bool
+		Steps []struct {
+			Type, Error string
+			OK, Skipped bool
+		}
+	}
+	if err := json.Unmarshal([]byte(result.Stdout), &run); err != nil || result.ExitCode != exitGeneric || result.Stderr != "" || run.OK || len(run.Steps) != 4 {
+		t.Fatalf("unexpected failure report: %+v (%v)", result, err)
+	}
+	if first := run.Steps[0]; first.Type != "out.set" || first.OK || first.Skipped || !strings.Contains(first.Error, "test backend unavailable") {
+		t.Fatalf("first step: %+v", first)
+	}
+	for _, step := range run.Steps[1:] {
+		if step.OK || !step.Skipped {
+			t.Fatalf("expected skipped step: %+v", step)
+		}
+	}
+	if calls, err := os.ReadFile(log); err != nil || string(calls) != "route\n" {
+		t.Fatalf("backend calls=%q err=%v", calls, err)
 	}
 }
 

@@ -69,6 +69,9 @@ func TestCmdOutSetUsesSetCurrentOutputsSeam(t *testing.T) {
 }
 
 func TestCmdOutSetFallsBackToPositionalRooms(t *testing.T) {
+	origNow := playbackApp.nowPlayingFn
+	t.Cleanup(func() { playbackApp.nowPlayingFn = origNow })
+	playbackApp.nowPlayingFn = func(context.Context) (music.NowPlaying, error) { return music.NowPlaying{}, nil }
 	origSetCurrentOutputs := playbackApp.setRouteFn
 	t.Cleanup(func() { playbackApp.setRouteFn = origSetCurrentOutputs })
 
@@ -107,8 +110,6 @@ func TestChoosePlaylist_NoInput(t *testing.T) {
 }
 
 func TestChoosePlaylist_RequiresInteractiveStdin(t *testing.T) {
-	t.Parallel()
-
 	orig := os.Stdin
 	r, w, err := os.Pipe()
 	if err != nil {

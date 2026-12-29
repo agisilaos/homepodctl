@@ -318,7 +318,7 @@ func assertNULValues(t *testing.T, output []byte, want []string) {
 func assertNotCreated(t *testing.T, path string) {
 	t.Helper()
 	if _, err := os.Stat(path); err == nil {
-		t.Fatalf("completion candidate executed and created %s", path)
+		t.Fatalf("unexpected file created at %s", path)
 	} else if !os.IsNotExist(err) {
 		t.Fatalf("stat sentinel: %v", err)
 	}
