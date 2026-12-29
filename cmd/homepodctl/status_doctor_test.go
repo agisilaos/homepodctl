@@ -309,3 +309,67 @@ func TestFormatStatusSnapshotHeader(t *testing.T) {
 		t.Fatalf("header=%q want=%q", got, want)
 	}
 }
+
+func TestStatusOutputFormats(t *testing.T) {
+	res := statusResult{OK: true, Player: "playing", Track: &statusTrack{Name: "A \"track\"", Artist: "Art"}, Volume: intPtr(0), Outputs: []statusOutput{{DeviceName: "Office", Volume: 0}}, Route: []string{"Office"}, Connection: statusConnection{Music: "connected", Automation: "granted"}}
+	if got := captureStdout(t, func() { printStatus(res) }); got != "ok=true player=playing track=\"A \\\"track\\\"\" artist=\"Art\"\noutputs=Office(vol=0)\nroute=Office\nvolume=0\nmusic=connected automation=granted\n" {
+		t.Errorf("status: %q", got)
+	}
+	if got := captureStdout(t, func() { printStatusPlain(res) }); got != "true\tplaying\tA \"track\"\tArt\t\t0\tOffice\tconnected\tgranted\noutputs\tOffice=0\n" {
+		t.Errorf("plain: %q", got)
+	}
+	failure := statusResult{Player: "unknown", Connection: statusConnection{Music: "missing", Automation: "unknown", Message: "osascript not found"}}
+	if got := captureStdout(t, func() { printStatus(failure) }); got != "ok=false player=unknown\nmusic=missing automation=unknown\nmessage=\"osascript not found\"\n" {
+		t.Errorf("failure: %q", got)
+	}
+	if got := captureStdout(t, func() { printStatusPlain(failure) }); got != "false\tunknown\t\t\t\t\t\tmissing\tunknown\n" {
+		t.Errorf("plain failure: %q", got)
+	}
+}
+
+func TestDoctorJSONExit(t *testing.T) {
+	oldLook, oldPath, oldLoad := lookPath, configPath, loadConfigOptional
+	t.Cleanup(func() { lookPath, configPath, loadConfigOptional = oldLook, oldPath, oldLoad })
+	r := recordPlayBackend(t)
+	r.nowErr = errors.New("offline")
+	configPath = func() (string, error) { return "config.json", nil }
+	loadConfigOptional = func() (*native.Config, error) { return &native.Config{}, nil }
+	for _, missing := range []bool{false, true} {
+		lookPath = func(name string) (string, error) {
+			if name == "shortcuts" || missing {
+				return "", errors.New("missing")
+			}
+			return name, nil
+		}
+		out, recovered := captureStdoutAndRecover(t, func() { cmdDoctor(t.Context(), []string{"--json"}) })
+		var report doctorReport
+		if err := json.Unmarshal([]byte(out), &report); err != nil || report.OK == missing {
+			t.Fatalf("report: %s (%v)", out, err)
+		}
+		if missing && recovered != (cliExit{code: exitGeneric}) || !missing && recovered != nil {
+			t.Errorf("missing=%t exit=%v", missing, recovered)
+		}
+		warnings := map[string]bool{}
+		for _, c := range report.Checks {
+			if c.Status == "warn" {
+				warnings[c.Name] = true
+			}
+		}
+		if !warnings["shortcuts"] || !warnings["music-backend"] {
+			t.Errorf("checks: %+v", report.Checks)
+		}
+	}
+}
+
+func TestNowPlayingOutputs(t *testing.T) {
+	np := music.NowPlaying{PlayerState: "playing", PlayerPositionS: 3599.6, ShuffleEnabled: true, SongRepeat: "one", PlaylistName: "Mix", Track: music.NowPlayingTrack{Name: "A \"track\"", Album: "Album", DurationS: 3900}, Outputs: []music.AirPlayDevice{{Name: "Hall", Volume: 3}, {Name: "Room", Volume: 5}}}
+	if got := captureStdout(t, func() { printNowPlaying(np) }); got != "state=playing pos=1:00:00/1:05:00 shuffle=on repeat=one\nplaylist=\"Mix\"\ntrack=\"A \\\"track\\\"\" artist=\"\" album=\"Album\"\noutputs=Hall(vol=3), Room(vol=5)\n" {
+		t.Errorf("human: %q", got)
+	}
+	old := quiet
+	t.Cleanup(func() { quiet = old })
+	quiet = true
+	if got := captureStdout(t, func() { writeActionOutput("next", false, true, actionResult{NowPlaying: &np}) }); got != "playing\tA \"track\"\t\tAlbum\tMix\tHall,Room\n" {
+		t.Errorf("plain: %q", got)
+	}
+}

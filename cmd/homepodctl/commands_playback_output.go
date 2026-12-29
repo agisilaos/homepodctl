@@ -136,14 +136,7 @@ func buildAliasRows(cfg *native.Config) []aliasRow {
 	rows := make([]aliasRow, 0, len(names))
 	for _, name := range names {
 		a := cfg.Aliases[name]
-		backend := a.Backend
-		if backend == "" {
-			backend = cfg.Defaults.Backend
-		}
-		rooms := append([]string(nil), a.Rooms...)
-		if len(rooms) == 0 {
-			rooms = append(rooms, cfg.Defaults.Rooms...)
-		}
+		backend, rooms := aliasDestination(a, cfg.Defaults)
 		target := a.Playlist
 		if target == "" {
 			target = a.PlaylistID
@@ -154,7 +147,7 @@ func buildAliasRows(cfg *native.Config) []aliasRow {
 		rows = append(rows, aliasRow{
 			Name:    name,
 			Backend: backend,
-			Rooms:   rooms,
+			Rooms:   append([]string(nil), rooms...),
 			Target:  target,
 		})
 	}

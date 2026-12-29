@@ -116,7 +116,7 @@ func resolvePlayRequest(ctx context.Context, cfg *native.Config, args []string) 
 		}
 	case playNative:
 		if len(req.rooms) == 0 {
-			return playRequest{}, usageErrf("no rooms provided (pass --room <name> ... or set defaults.rooms via `homepodctl config-init`)")
+			return playRequest{}, usageErrf("no rooms provided (pass --room <name> ... or use `homepodctl config set defaults.rooms <room>`)")
 		}
 		// Native text targets are exact configured names, not fuzzy searches.
 		req.target.value = strings.TrimSpace(req.target.value)

@@ -45,9 +45,7 @@ func cmdPlay(ctx context.Context, cfg *native.Config, args []string) {
 			die(err)
 		}
 		out.PlaylistID = id
-		if np, err := playbackApp.NowPlaying(ctx); err == nil {
-			out.NowPlaying = &np
-		}
+		out.NowPlaying = bestEffortNowPlaying(ctx)
 	case playNative:
 		name := req.target.value
 		if req.target.kind == playIDTarget {

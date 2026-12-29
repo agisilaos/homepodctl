@@ -3,8 +3,10 @@ package main
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
+	"github.com/agisilaos/homepodctl/internal/music"
 	"github.com/agisilaos/homepodctl/internal/native"
 )
 
@@ -101,4 +103,23 @@ func inferSelectedOutputs(ctx context.Context) []string {
 		rooms = append(rooms, name)
 	}
 	return rooms
+}
+
+func destinationRooms(flags parsedArgs, positionals, defaults []string) []string {
+	if rooms := flags.strings("room"); len(rooms) > 0 {
+		return slices.Clone(rooms)
+	}
+	if len(positionals) > 0 {
+		return slices.Clone(positionals)
+	}
+	return slices.Clone(defaults)
+}
+
+// A follow-up observation failure does not invalidate a completed action.
+func bestEffortNowPlaying(ctx context.Context) *music.NowPlaying {
+	np, err := playbackApp.NowPlaying(ctx)
+	if err != nil {
+		return nil
+	}
+	return &np
 }

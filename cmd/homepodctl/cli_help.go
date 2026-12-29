@@ -51,7 +51,8 @@ Notes:
   - backend=native runs a Shortcut you map in the config file (HomePod plays natively if your Shortcut/Scene is set up that way).
   - defaults come from config.json; use homepodctl setup --choose to discover and save rooms and a playlist.
   - play with no playlist target uses defaults.playlistId; save a default with homepodctl setup --choose.
-  - if no rooms are provided and defaults.rooms is empty, airplay commands fall back to Music.app’s currently selected AirPlay outputs (when possible).
+  - AirPlay play and volume can infer selected outputs when no rooms or defaults are supplied.
+  - out set needs explicit or default rooms. Native volume uses configured mappings without AirPlay inference.
   - --verbose (or HOMEPODCTL_VERBOSE=1) prints backend diagnostics to stderr.
   - --quiet suppresses non-essential human-readable success output.
   - exit codes: 0 success, 1 runtime failures, 2 usage/flag errors, 3 config/automation validation errors, 4 backend command failures outside setup diagnostics and automation execution.
@@ -128,7 +129,10 @@ Notes:
   - Reports player state, track when present, selected outputs, route and Music/Automation connectivity.
   - --json emits a status object: ok, player, connection and optional track, volume, outputs and route.
   - outputs[].deviceName identifies the device; route contains the selected room names.
-  - --plain uses labeled text. --watch repeats at a positive duration such as 1s; Ctrl-C stops it.
+  - volume is the integer average of selected output volumes, omitted when no outputs are selected.
+  - --plain prints tab-separated ok, player, track name, artist, album, volume, route, music and automation.
+    When outputs are selected, a second row starts with outputs and lists device=volume pairs.
+  - --watch repeats at a positive duration such as 1s. Ctrl-C stops it.
   - --watch with --json prints successive JSON objects, not a single JSON array.
   - Use homepodctl devices for available outputs or homepodctl doctor for permission diagnostics.
 

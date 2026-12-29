@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/agisilaos/homepodctl/internal/music"
@@ -11,7 +12,10 @@ import (
 )
 
 func cmdDevices(ctx context.Context, args []string) {
-	flags := parseFlagOnlyArgs("devices", args)
+	listDevices(ctx, parseFlagOnlyArgs("devices", args))
+}
+
+func listDevices(ctx context.Context, flags parsedArgs) {
 	jsonOut := flags.boolDefault("json", false)
 	includeNetwork := flags.boolDefault("include-network", false)
 	plain := flags.boolDefault("plain", false)
@@ -21,7 +25,11 @@ func cmdDevices(ctx context.Context, args []string) {
 		die(err)
 	}
 	if jsonOut {
+		if devs == nil {
+			devs = []music.AirPlayDevice{}
+		}
 		if !includeNetwork {
+			devs = slices.Clone(devs)
 			for i := range devs {
 				devs[i].NetworkAddress = ""
 			}
@@ -103,6 +111,18 @@ func cmdAliases(cfg *native.Config, args []string) {
 	}
 }
 
+func aliasDestination(a native.Alias, defaults native.DefaultsConfig) (string, []string) {
+	backend := a.Backend
+	if backend == "" {
+		backend = defaults.Backend
+	}
+	rooms := a.Rooms
+	if len(rooms) == 0 {
+		rooms = defaults.Rooms
+	}
+	return backend, rooms
+}
+
 func cmdRun(ctx context.Context, cfg *native.Config, args []string) {
 	flags, positionals, err := parseArgs("run", args)
 	if err != nil {
@@ -126,14 +146,7 @@ func cmdRun(ctx context.Context, cfg *native.Config, args []string) {
 		}
 		die(usageErrf("unknown alias: %q (run `homepodctl aliases` or edit config.json)", aliasName))
 	}
-	backend := a.Backend
-	if backend == "" {
-		backend = cfg.Defaults.Backend
-	}
-	rooms := a.Rooms
-	if len(rooms) == 0 {
-		rooms = cfg.Defaults.Rooms
-	}
+	backend, rooms := aliasDestination(a, cfg.Defaults)
 	if a.Shortcut != "" {
 		if !opts.DryRun {
 			if err := native.RunShortcut(ctx, a.Shortcut); err != nil {
@@ -207,25 +220,10 @@ func cmdRun(ctx context.Context, cfg *native.Config, args []string) {
 				die(err)
 			}
 		}
-		np, err := playbackApp.NowPlaying(ctx)
-		if err == nil {
-			writeActionOutput("run", opts.JSON, opts.Plain, actionResult{
-				Backend:    backend,
-				Rooms:      rooms,
-				PlaylistID: a.PlaylistID,
-				Volume:     volume,
-				Shuffle:    a.Shuffle,
-				NowPlaying: &np,
-			})
-		} else {
-			writeActionOutput("run", opts.JSON, opts.Plain, actionResult{
-				Backend:    backend,
-				Rooms:      rooms,
-				PlaylistID: a.PlaylistID,
-				Volume:     volume,
-				Shuffle:    a.Shuffle,
-			})
-		}
+		writeActionOutput("run", opts.JSON, opts.Plain, actionResult{
+			Backend: backend, Rooms: rooms, PlaylistID: a.PlaylistID, Volume: volume, Shuffle: a.Shuffle,
+			NowPlaying: bestEffortNowPlaying(ctx),
+		})
 	case "native":
 		if len(rooms) == 0 {
 			die(fmt.Errorf("alias %q requires rooms (set defaults.rooms or alias.rooms)", aliasName))

@@ -238,6 +238,18 @@ Watch changes:
 homepodctl status --watch 1s
 ```
 
+With `--json`, read successive JSON objects until the command ends. Each object
+can span several lines. For example, with jq installed, run
+`homepodctl status --watch 1s --json | jq --unbuffered -c '{player, route, volume}'`.
+The volume is the integer average across selected outputs and is absent when
+there are none. A failed observation writes a status with `ok=false` to stdout
+and an error to stderr, then exits. The CLI currently has a 30-second command
+deadline for status, including watch mode.
+
+`devices --json` and `out list --json` return `[]` when no devices are found.
+Scripts that previously checked for `null` should check the array length.
+Add `--include-network` to include available network addresses.
+
 </details>
 
 <details>
@@ -611,6 +623,9 @@ is on stdout with step error details; pre-execution errors use stderr instead.
 See the [automation exit and output contract](docs/automation-v1-cli-spec.md#exit-codes).
 
 ## Command cheat sheet
+
+Volume values must be between 0 and 100. A negative `--value` or `--volume`
+is rejected even when the next room name is numeric.
 
 <details>
 <summary>Look up commands by task</summary>

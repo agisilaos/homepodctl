@@ -41,7 +41,8 @@ Notes:
   - backend=native runs a Shortcut you map in the config file (HomePod plays natively if your Shortcut/Scene is set up that way).
   - defaults come from config.json; use homepodctl setup --choose to discover and save rooms and a playlist.
   - play with no playlist target uses defaults.playlistId; save a default with homepodctl setup --choose.
-  - if no rooms are provided and defaults.rooms is empty, airplay commands fall back to Music.app’s currently selected AirPlay outputs (when possible).
+  - AirPlay play and volume can infer selected outputs when no rooms or defaults are supplied.
+  - out set needs explicit or default rooms. Native volume uses configured mappings without AirPlay inference.
   - --verbose (or HOMEPODCTL_VERBOSE=1) prints backend diagnostics to stderr.
   - --quiet suppresses non-essential human-readable success output.
   - exit codes: 0 success, 1 runtime failures, 2 usage/flag errors, 3 config/automation validation errors, 4 backend command failures outside setup diagnostics and automation execution.

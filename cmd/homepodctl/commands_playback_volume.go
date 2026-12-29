@@ -32,8 +32,7 @@ func cmdVolume(ctx context.Context, cfg *native.Config, name string, args []stri
 		die(err)
 	} else if ok {
 		value = v
-	}
-	if value < 0 && len(positionals) > 0 {
+	} else if len(positionals) > 0 {
 		v, err := strconv.Atoi(positionals[0])
 		if err != nil {
 			die(usageErrf("usage: homepodctl %s <0-100> [<room> ...] [--backend airplay|native]", name))
@@ -45,78 +44,27 @@ func cmdVolume(ctx context.Context, cfg *native.Config, name string, args []stri
 		die(usageErrf("volume must be 0-100"))
 	}
 
-	rooms := append([]string(nil), flags.strings("room")...)
-	if len(rooms) == 0 && len(positionals) > 0 {
-		rooms = append(rooms, positionals...)
-	}
-	if len(rooms) == 0 {
-		rooms = append(rooms, cfg.Defaults.Rooms...)
-	}
-
-	switch backend {
-	case "airplay":
-		if len(rooms) == 0 {
-			rooms = inferSelectedOutputs(ctx)
-		}
-		if len(rooms) == 0 {
-			die(usageErrf("no rooms provided (pass room names, set defaults.rooms via `homepodctl config-init`, or select outputs in Music.app / `homepodctl out set`)"))
-		}
-		debugf("%s: backend=airplay value=%d rooms=%v", name, value, rooms)
-		if opts.DryRun {
-			writeActionOutput(name, opts.JSON, opts.Plain, actionResult{
-				DryRun:  true,
-				Backend: backend,
-				Rooms:   rooms,
-				Volume:  &value,
-			})
-			return
-		}
-		if err := setVolumeForRooms(ctx, rooms, value); err != nil {
-			die(err)
-		}
-		if np, err := playbackApp.NowPlaying(ctx); err == nil {
-			writeActionOutput(name, opts.JSON, opts.Plain, actionResult{
-				Backend:    backend,
-				Rooms:      rooms,
-				Volume:     &value,
-				NowPlaying: &np,
-			})
-		} else {
-			writeActionOutput(name, opts.JSON, opts.Plain, actionResult{
-				Backend: backend,
-				Rooms:   rooms,
-				Volume:  &value,
-			})
-		}
-	case "native":
-		debugf("%s: backend=native value=%d rooms=%v", name, value, rooms)
-		if opts.DryRun {
-			writeActionOutput(name, opts.JSON, opts.Plain, actionResult{
-				DryRun:  true,
-				Backend: backend,
-				Rooms:   rooms,
-				Volume:  &value,
-			})
-			return
-		}
-		if err := runNativeVolumeShortcuts(ctx, cfg, rooms, value); err != nil {
-			die(fmt.Errorf("%w (config-native volume is discrete)", err))
-		}
-		if np, err := playbackApp.NowPlaying(ctx); err == nil {
-			writeActionOutput(name, opts.JSON, opts.Plain, actionResult{
-				Backend:    backend,
-				Rooms:      rooms,
-				Volume:     &value,
-				NowPlaying: &np,
-			})
-		} else {
-			writeActionOutput(name, opts.JSON, opts.Plain, actionResult{
-				Backend: backend,
-				Rooms:   rooms,
-				Volume:  &value,
-			})
-		}
-	default:
+	rooms := destinationRooms(flags, positionals, cfg.Defaults.Rooms)
+	if !validBackend(backend) {
 		die(usageErrf("unknown backend: %q", backend))
 	}
+	if backend == "airplay" && len(rooms) == 0 {
+		rooms = inferSelectedOutputs(ctx)
+		if len(rooms) == 0 {
+			die(usageErrf("no rooms provided (pass room names, use `homepodctl config set defaults.rooms <room>`, or select outputs in Music.app / `homepodctl out set`)"))
+		}
+	}
+	debugf("%s: backend=%s value=%d rooms=%v", name, backend, value, rooms)
+	out := actionResult{DryRun: opts.DryRun, Backend: backend, Rooms: rooms, Volume: &value}
+	if !opts.DryRun {
+		if backend == "airplay" {
+			if err := setVolumeForRooms(ctx, rooms, value); err != nil {
+				die(err)
+			}
+		} else if err := runNativeVolumeShortcuts(ctx, cfg, rooms, value); err != nil {
+			die(fmt.Errorf("%w (config-native volume is discrete)", err))
+		}
+		out.NowPlaying = bestEffortNowPlaying(ctx)
+	}
+	writeActionOutput(name, opts.JSON, opts.Plain, out)
 }

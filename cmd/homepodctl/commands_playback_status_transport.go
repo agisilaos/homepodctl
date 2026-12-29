@@ -121,15 +121,10 @@ func inferStatusConnection(err error) statusConnection {
 	}
 	output := strings.ToLower(scriptErr.Output)
 	switch {
-	case strings.Contains(output, "not authorised"),
-		strings.Contains(output, "not authorized"),
-		strings.Contains(output, "not permitted"):
+	case automationDenied(output):
 		c.Music = "connected"
 		c.Automation = "denied"
-	case strings.Contains(output, "connection invalid"),
-		strings.Contains(output, "can't get application \"music\""),
-		strings.Contains(output, "application isn’t running"),
-		strings.Contains(output, "application isn't running"):
+	case musicUnreachable(output):
 		c.Music = "unreachable"
 	default:
 		c.Music = "error"
@@ -206,11 +201,7 @@ func cmdStatus(ctx context.Context, args []string) {
 	if len(positionals) != 0 {
 		die(usageErrf("usage: homepodctl status [--json] [--plain] [--watch <duration>]"))
 	}
-	jsonOut, _, err := flags.boolStrict("json")
-	if err != nil {
-		die(err)
-	}
-	plain, _, err := flags.boolStrict("plain")
+	jsonOut, plain, err := parseOutputFlags(flags)
 	if err != nil {
 		die(err)
 	}
@@ -254,6 +245,9 @@ func runStatusLoop(ctx context.Context, watch time.Duration, printOnce func() er
 	ticker := newStatusTicker(watch)
 	defer ticker.Stop()
 	for {
+		if ctx.Err() != nil {
+			return nil
+		}
 		if err := printOnce(); err != nil {
 			return err
 		}
@@ -284,9 +278,5 @@ func cmdTransport(ctx context.Context, args []string, action string, fn func(con
 	if err := fn(ctx); err != nil {
 		die(err)
 	}
-	if np, err := playbackApp.NowPlaying(ctx); err == nil {
-		writeActionOutput(action, jsonOut, plainOut, actionResult{NowPlaying: &np})
-		return
-	}
-	writeActionOutput(action, jsonOut, plainOut, actionResult{})
+	writeActionOutput(action, jsonOut, plainOut, actionResult{NowPlaying: bestEffortNowPlaying(ctx)})
 }

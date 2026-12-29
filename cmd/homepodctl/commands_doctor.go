@@ -28,11 +28,7 @@ func cmdDoctor(ctx context.Context, args []string) {
 	if len(positionals) != 0 {
 		die(usageErrf("usage: homepodctl doctor [--json] [--plain]"))
 	}
-	jsonOut, _, err := flags.boolStrict("json")
-	if err != nil {
-		die(err)
-	}
-	plain, _, err := flags.boolStrict("plain")
+	jsonOut, plain, err := parseOutputFlags(flags)
 	if err != nil {
 		die(err)
 	}
