@@ -20,21 +20,21 @@ type automationFile struct {
 }
 
 type automationDefaults struct {
-	Backend string   `json:"backend,omitempty" yaml:"backend,omitempty"`
-	Rooms   []string `json:"rooms,omitempty" yaml:"rooms,omitempty"`
-	Volume  *int     `json:"volume,omitempty" yaml:"volume,omitempty"`
-	Shuffle *bool    `json:"shuffle,omitempty" yaml:"shuffle,omitempty"`
+	Backend string          `json:"backend,omitempty" yaml:"backend,omitempty"`
+	Rooms   automationRooms `json:"rooms,omitempty" yaml:"rooms,omitempty"`
+	Volume  *int            `json:"volume,omitempty" yaml:"volume,omitempty"`
+	Shuffle *bool           `json:"shuffle,omitempty" yaml:"shuffle,omitempty"`
 }
 
 type automationStep struct {
-	Type       string   `json:"type" yaml:"type"`
-	Rooms      []string `json:"rooms,omitempty" yaml:"rooms,omitempty"`
-	Query      string   `json:"query,omitempty" yaml:"query,omitempty"`
-	PlaylistID string   `json:"playlistId,omitempty" yaml:"playlistId,omitempty"`
-	Value      *int     `json:"value,omitempty" yaml:"value,omitempty"`
-	State      string   `json:"state,omitempty" yaml:"state,omitempty"`
-	Timeout    string   `json:"timeout,omitempty" yaml:"timeout,omitempty"`
-	Action     string   `json:"action,omitempty" yaml:"action,omitempty"`
+	Type       string          `json:"type" yaml:"type"`
+	Rooms      automationRooms `json:"rooms,omitempty" yaml:"rooms,omitempty"`
+	Query      string          `json:"query,omitempty" yaml:"query,omitempty"`
+	PlaylistID string          `json:"playlistId,omitempty" yaml:"playlistId,omitempty"`
+	Value      *int            `json:"value,omitempty" yaml:"value,omitempty"`
+	State      string          `json:"state,omitempty" yaml:"state,omitempty"`
+	Timeout    string          `json:"timeout,omitempty" yaml:"timeout,omitempty"`
+	Action     string          `json:"action,omitempty" yaml:"action,omitempty"`
 }
 
 type automationStepResult struct {
@@ -83,7 +83,7 @@ func cmdAutomation(ctx context.Context, cfg *native.Config, args []string) {
 	}
 }
 
-func automationCommandPlan(mode string, cfg *native.Config, args []string) (resolvedAutomationPlan, parsedArgs) {
+func automationCommandPlan(mode string, cfg *native.Config, args []string) (resolvedAutomationPlan, outputOptions) {
 	flags, pos, err := parseArgs("automation "+mode, args)
 	if err != nil {
 		die(err)
@@ -98,6 +98,12 @@ func automationCommandPlan(mode string, cfg *native.Config, args []string) (reso
 	if path == "" {
 		die(usageErrf("--file is required"))
 	}
+	// A pipe can stay open indefinitely. Reject invalid flags without reading it,
+	// but preserve file and validation error precedence for ordinary paths.
+	opts, flagErr := automationOptions(flags)
+	if path == "-" && flagErr != nil {
+		die(flagErr)
+	}
 	doc, err := loadAutomationFile(path)
 	if err != nil {
 		die(err)
@@ -106,7 +112,10 @@ func automationCommandPlan(mode string, cfg *native.Config, args []string) (reso
 	if err != nil {
 		die(err)
 	}
-	return plan, flags
+	if flagErr != nil {
+		die(flagErr)
+	}
+	return plan, opts
 }
 
 func automationFilePath(flags parsedArgs) string {
@@ -116,29 +125,32 @@ func automationFilePath(flags parsedArgs) string {
 	return strings.TrimSpace(flags.string("f"))
 }
 
-func cmdAutomationRun(ctx context.Context, cfg *native.Config, args []string) {
-	plan, flags := automationCommandPlan("run", cfg, args)
+func automationOptions(flags parsedArgs) (outputOptions, error) {
 	dryRun, _, err := flags.boolStrict("dry-run")
 	if err != nil {
-		die(err)
+		return outputOptions{}, err
 	}
 	jsonOut, _, err := flags.boolStrict("json")
 	if err != nil {
-		die(err)
+		return outputOptions{}, err
 	}
 	if _, _, err := flags.boolStrict("no-input"); err != nil {
-		die(err)
+		return outputOptions{}, err
 	}
-	if dryRun {
-		result := previewAutomationPlan("dry-run", plan)
-		emitAutomationResult(result, jsonOut)
+	return outputOptions{DryRun: dryRun, JSON: jsonOut}, nil
+}
+
+func cmdAutomationRun(ctx context.Context, cfg *native.Config, args []string) {
+	plan, opts := automationCommandPlan("run", cfg, args)
+	if opts.DryRun {
+		emitAutomationResult(previewAutomationPlan("dry-run", plan), opts.JSON)
 		return
 	}
 	// automation runs can include waits; use a longer timeout than one-off commands.
 	runCtx, cancel := context.WithTimeout(ctx, 15*time.Minute)
 	defer cancel()
 	result := executeAutomationPlan(runCtx, plan)
-	emitAutomationResult(result, jsonOut)
+	emitAutomationResult(result, opts.JSON)
 	if !result.OK {
 		// Step errors are reported in the result; all failed runs share exit 1.
 		exitCode(exitGeneric)
@@ -146,12 +158,8 @@ func cmdAutomationRun(ctx context.Context, cfg *native.Config, args []string) {
 }
 
 func cmdAutomationPreview(mode string, cfg *native.Config, args []string) {
-	plan, flags := automationCommandPlan(mode, cfg, args)
-	jsonOut, _, err := flags.boolStrict("json")
-	if err != nil {
-		die(err)
-	}
-	emitAutomationResult(previewAutomationPlan(mode, plan), jsonOut)
+	plan, opts := automationCommandPlan(mode, cfg, args)
+	emitAutomationResult(previewAutomationPlan(mode, plan), opts.JSON)
 }
 
 func cmdAutomationInit(args []string) {

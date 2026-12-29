@@ -82,7 +82,9 @@ redirect stdout to save the routine.
 
 ## Automation file format (v1)
 
-Supported file types: YAML or JSON.
+Routines accept YAML or JSON. Room lists in defaults, `out.set` and `volume.set`
+must contain only nonblank names. A null element fails validation at its original
+index. Invalid boolean flags are rejected before reading stdin.
 
 ```yaml
 version: "1"

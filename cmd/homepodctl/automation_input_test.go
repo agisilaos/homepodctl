@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
+	"os/exec"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -130,5 +132,56 @@ func TestAutomationStepConstraints(t *testing.T) {
 		} else if err == nil || classifyExitCode(err) != exitConfig || !strings.HasPrefix(err.Error(), "steps[1]"+tc.want) {
 			t.Errorf("%+v: got %v, want %s", tc.step, err, tc.want)
 		}
+	}
+}
+
+func TestAutomationNullRoomEntries(t *testing.T) {
+	for _, tc := range []struct{ body, path string }{
+		{"steps: [{type: volume.set, value: 10, rooms: [null]}]", "steps[0].rooms[0]"},
+		{"steps: [{type: out.set, rooms: [Office, ~]}]", "steps[0].rooms[1]"},
+		{"defaults: {rooms: [null]}\nsteps: [{type: play, query: Mix}]", "defaults.rooms[0]"},
+	} {
+		doc, err := parseAutomationBytes([]byte("version: \"1\"\nname: test\n" + tc.body))
+		if err == nil {
+			err = validateAutomation(doc)
+		}
+		if err == nil || classifyExitCode(err) != exitConfig || !strings.Contains(err.Error(), tc.path) {
+			t.Errorf("%s: got %v, want validation error at %s", tc.body, err, tc.path)
+		}
+	}
+}
+
+func TestPlanInvalidFlagDoesNotWaitForStdin(t *testing.T) {
+	cli := newCLIHarness(t)
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	defer w.Close()
+	cmd := exec.Command(cli.bin, "plan", "automation", "run", "-f", "-", "--no-input=bad", "--json")
+	cmd.Env = append(cli.env, "PATH="+t.TempDir())
+	cmd.Stdin = r
+	// A regression must not leave the child waiting indefinitely for EOF.
+	timeout := time.AfterFunc(5*time.Second, func() { w.Close() })
+	defer timeout.Stop()
+	out, err := cmd.CombinedOutput()
+	if !timeout.Stop() {
+		t.Fatal("plan waited for EOF despite an invalid flag")
+	}
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.ExitCode() != exitGeneric || !strings.Contains(string(out), "invalid --no-input") {
+		t.Fatalf("err=%v, output=%s", err, out)
+	}
+}
+
+func TestAutomationQuotedNullIsARoomName(t *testing.T) {
+	doc, err := parseAutomationBytes([]byte("version: \"1\"\nname: test\nsteps: [{type: volume.set, value: 10, rooms: ['null']}]"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan := mustCompileAutomation(t, nil, doc)
+	if rooms := plan.Steps[0].Payload.(automationVolumeSet).Rooms; len(rooms) != 1 || rooms[0] != "null" {
+		t.Fatalf("rooms=%q", rooms)
 	}
 }

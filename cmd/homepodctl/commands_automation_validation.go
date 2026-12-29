@@ -12,6 +12,25 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+type automationRooms []string
+
+// YAML drops null elements from []string. Preserve their indices as blank
+// names so validation rejects them just as it does for JSON.
+func (rooms *automationRooms) UnmarshalYAML(node *yaml.Node) error {
+	var entries []*string
+	if err := node.Decode(&entries); err != nil {
+		return err
+	}
+	names := make(automationRooms, len(entries))
+	for i, name := range entries {
+		if name != nil {
+			names[i] = *name
+		}
+	}
+	*rooms = names
+	return nil
+}
+
 func loadAutomationFile(path string) (*automationFile, error) {
 	b, err := readAutomationInput(path)
 	if err != nil {
