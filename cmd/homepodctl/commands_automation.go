@@ -146,10 +146,7 @@ func cmdAutomationRun(ctx context.Context, cfg *native.Config, args []string) {
 		emitAutomationResult(previewAutomationPlan("dry-run", plan), opts.JSON)
 		return
 	}
-	// automation runs can include waits; use a longer timeout than one-off commands.
-	runCtx, cancel := context.WithTimeout(ctx, 15*time.Minute)
-	defer cancel()
-	result := executeAutomationPlan(runCtx, plan)
+	result := executeAutomationPlan(ctx, plan)
 	emitAutomationResult(result, opts.JSON)
 	if !result.OK {
 		// Step errors are reported in the result; all failed runs share exit 1.

@@ -243,8 +243,8 @@ can span several lines. For example, with jq installed, run
 `homepodctl status --watch 1s --json | jq --unbuffered -c '{player, route, volume}'`.
 The volume is the integer average across selected outputs and is absent when
 there are none. A failed observation writes a status with `ok=false` to stdout
-and an error to stderr, then exits. The CLI currently has a 30-second command
-deadline for status, including watch mode.
+and an error to stderr, then exits. `status` and `now` allow 30 seconds per read.
+With `--watch`, both continue until Ctrl-C or an error.
 
 `devices --json` and `out list --json` return `[]` when no devices are found.
 Scripts that previously checked for `null` should check the array length.
@@ -735,6 +735,7 @@ Room lists in defaults, `out.set` and `volume.set` reject null or blank entries.
 Each `out.set` step requires its own nonempty list of rooms. A `volume.set` step
 without rooms uses file defaults, then config defaults. If both are empty,
 AirPlay infers selected outputs and native volume fails for lack of rooms.
+Execution has a 15-minute limit. Each non-wait step has a 30-second timeout.
 Wait steps stop polling on cancellation and shorten the final delay to the remaining wait time.
 
 Inspect the [preset templates](docs/automation/presets/) before running them.

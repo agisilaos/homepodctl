@@ -22,6 +22,7 @@ Notes:
   - Playlist searches, native playlist-ID lookups, current-output inference, and native mapping checks happen only when the relevant step executes.
   - A successful preview does not guarantee devices, playlists, permissions, or Shortcuts are available.
   - run executes sequentially, stops on the first failed step, and marks later steps skipped.
+  - Execution has a 15-minute limit. Each non-wait step has a 30-second timeout.
   - resolved fields remain the offline recipe even after execution-time lookups.
   - init prints YAML; init --json returns preset, name, and YAML content (it does not write a file).
 

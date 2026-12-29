@@ -99,6 +99,18 @@ func parseGlobalOptions(args []string) (globalOptions, string, []string, error) 
 	return opts, "", nil, nil
 }
 
+const commandTimeout = 30 * time.Second
+
+func commandContext(parent context.Context, cmd string) (context.Context, context.CancelFunc) {
+	switch cmd {
+	case "automation", "status", "now":
+		// These commands bound execution or individual reads themselves.
+		return context.WithCancel(parent)
+	default:
+		return context.WithTimeout(parent, commandTimeout)
+	}
+}
+
 func main() {
 	if playlisthelper.IsChild() {
 		os.Exit(playlisthelper.Serve())
@@ -159,7 +171,7 @@ func main() {
 		}
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := commandContext(context.Background(), cmd)
 	defer cancel()
 
 	var cfg *native.Config
@@ -200,9 +212,7 @@ func main() {
 		cmdDevices(ctx, args)
 	case "playlists":
 		cmdPlaylists(ctx, args)
-	case "status":
-		cmdStatus(ctx, args)
-	case "now":
+	case "status", "now":
 		cmdStatus(ctx, args)
 	case "tui":
 		cmdTUI(context.Background(), args)

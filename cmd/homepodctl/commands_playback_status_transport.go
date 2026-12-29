@@ -216,7 +216,9 @@ func cmdStatus(ctx context.Context, args []string) {
 	debugf("status: json=%t plain=%t watch=%s", jsonOut, plain, watch.String())
 	snapshots := 0
 	printOnce := func() error {
-		res, err := collectStatus(ctx)
+		readCtx, cancel := context.WithTimeout(ctx, commandTimeout)
+		defer cancel()
+		res, err := collectStatus(readCtx)
 		if jsonOut {
 			writeJSON(res)
 		} else if plain {

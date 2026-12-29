@@ -10,6 +10,8 @@ import (
 )
 
 func executeAutomationPlan(ctx context.Context, plan resolvedAutomationPlan) automationCommandResult {
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Minute)
+	defer cancel()
 	started := time.Now()
 	result := automationResultFromPlan("run", plan)
 	for i, st := range plan.Steps {
@@ -23,7 +25,7 @@ func executeAutomationPlan(ctx context.Context, plan resolvedAutomationPlan) aut
 		stepStart := time.Now()
 		err := ctx.Err()
 		if err == nil {
-			err = st.Payload.execute(ctx, plan.nativeConfig)
+			err = executeAutomationStep(ctx, st.Payload, plan.nativeConfig)
 		}
 		res.DurationMS = time.Since(stepStart).Milliseconds()
 		if err != nil {
@@ -34,6 +36,15 @@ func executeAutomationPlan(ctx context.Context, plan resolvedAutomationPlan) aut
 	}
 	setAutomationTiming(&result, started, time.Now())
 	return result
+}
+
+func executeAutomationStep(ctx context.Context, step automationStepPayload, cfg *native.Config) error {
+	if _, waiting := step.(automationWait); !waiting {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, commandTimeout)
+		defer cancel()
+	}
+	return step.execute(ctx, cfg)
 }
 
 func (st automationOutSet) execute(ctx context.Context, _ *native.Config) error {

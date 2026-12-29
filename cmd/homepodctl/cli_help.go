@@ -132,7 +132,7 @@ Notes:
   - volume is the integer average of selected output volumes, omitted when no outputs are selected.
   - --plain prints tab-separated ok, player, track name, artist, album, volume, route, music and automation.
     When outputs are selected, a second row starts with outputs and lists device=volume pairs.
-  - --watch repeats at a positive duration such as 1s. Ctrl-C stops it.
+  - --watch repeats at a positive duration such as 1s until Ctrl-C or an error. Each read has a 30-second timeout.
   - --watch with --json prints successive JSON objects, not a single JSON array.
   - Use homepodctl devices for available outputs or homepodctl doctor for permission diagnostics.
 
@@ -351,6 +351,7 @@ Notes:
   - Playlist searches, native playlist-ID lookups, current-output inference, and native mapping checks happen only when the relevant step executes.
   - A successful preview does not guarantee devices, playlists, permissions, or Shortcuts are available.
   - run executes sequentially, stops on the first failed step, and marks later steps skipped.
+  - Execution has a 15-minute limit. Each non-wait step has a 30-second timeout.
   - resolved fields remain the offline recipe even after execution-time lookups.
   - init prints YAML; init --json returns preset, name, and YAML content (it does not write a file).
 
