@@ -18,7 +18,11 @@ Available presets:
 
 ## 2) Edit room names and playlist
 
-Open the file and replace placeholders with your actual AirPlay device names and playlist names.
+In the morning preset, update both `defaults.rooms` and the `out.set` room list.
+The first selects rooms for playback and the second changes the route before
+playback. Set `defaults.volume` and the later `volume.set` value to the levels you
+want. The later step can override the playback volume. Replace `Morning Mix` with
+your playlist name or replace `query` with `playlistId` to pin an exact match.
 
 Tip: discover names via:
 
@@ -39,24 +43,27 @@ Music or Shortcuts; `--json` shows the resolved step fields. Playlist and curren
 output lookups, along with native mapping checks, wait until execution. A preview
 can succeed even if a device, playlist, permission, or Shortcut is unavailable.
 
-## 4) Run it
-
-```sh
-homepodctl automation run -f morning.yaml
-```
-
-## 5) Safe preview mode
+## 4) Preview the run
 
 ```sh
 homepodctl automation run -f morning.yaml --dry-run --json
 ```
 
-This produces the same offline recipe as `automation plan`. Use `--dry-run` in
-full; it has no short alias. See `homepodctl help automation` for supported flags.
+This shows the same offline recipe as `automation plan`. Check the rooms,
+volume and playlist in each resolved step before continuing.
+
+## 5) Run it
+
+```sh
+homepodctl automation run -f morning.yaml --json
+```
+
+If a step fails, earlier changes remain in place. Check the failed step's
+`error` and inspect playback before retrying.
 
 ## Troubleshooting
 
-- Validation errors: include exact path (for example `steps[1].play.query`).
+- Step indices start at zero. For example, `steps[1].timeout` identifies the timeout on the second step.
 - Timeout in `wait` step: increase `timeout` or check Music app state.
 - Device not found: verify exact room names from `homepodctl devices`.
-- See `docs/automation/troubleshooting.md` for a full symptom/fix matrix.
+- See [troubleshooting](troubleshooting.md) for a full symptom/fix matrix.

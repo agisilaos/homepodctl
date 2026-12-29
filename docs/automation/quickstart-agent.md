@@ -21,17 +21,17 @@ See the [authoritative help](../help/automation.txt) and
 
 ```sh
 homepodctl schema plan-response --json
-homepodctl schema action-result --json
+homepodctl schema automation-result --json
+homepodctl schema error-response --json
 homepodctl automation validate -f routine.yaml --json
 homepodctl automation plan -f routine.yaml --json
 homepodctl plan automation run -f routine.yaml --json
 homepodctl automation run -f routine.yaml --dry-run --json --no-input
-homepodctl automation run -f routine.yaml --json --no-input
 ```
 
 Notes:
 
-- `plan-response` describes the top-level wrapper; `action-result` describes one-off playback actions, not automation results. Automation uses the shape in the specification above.
+- Use `automation-result` for direct validation, planning and execution results, including the nested `plan` inside a `plan-response`. Use `error-response` for JSON errors on stderr. The [specification](../automation-v1-cli-spec.md#output-contract) gives the individual step fields.
 - `automation validate` checks the file without merging config defaults. `automation plan` and `automation run --dry-run` compile the same offline recipe with file/config defaults, with no backend calls.
 - Playlist searches, native playlist-ID lookups, current-output inference, and native mapping checks happen only at the relevant execution step. Successful previews do not prove live preconditions will pass, and `resolved` fields remain the recipe after execution.
 - `plan automation run` nests the dry-run result under `plan` in its envelope. A child-command failure uses the wrapper's generic exit `1`.
@@ -39,12 +39,30 @@ Notes:
 ## stdin support
 
 ```sh
-cat routine.yaml | homepodctl automation run -f - --json --no-input
+homepodctl plan automation run -f - --json < routine.yaml
 ```
+
+## Find a failed step
+
+This script **executes** the reviewed routine. It needs jq. It keeps stderr
+separate and returns the CLI's exit status even if parsing the report fails.
+
+```sh
+status_code=0
+report=$(homepodctl automation run -f routine.yaml --json --no-input) || status_code=$?
+if [ -n "$report" ]; then
+  printf '%s\n' "$report" |
+    jq -c '.steps[] | select(.ok == false and .skipped == false) | {index, type, error}' >&2 || :
+fi
+exit "$status_code"
+```
+
+An empty report can indicate a pre-execution failure. Inspect stderr before
+deciding whether a retry is appropriate. Earlier successful steps remain applied.
 
 ## Safety
 
 - Use `--dry-run` in planning pipelines.
 - Treat non-zero exit as failed automation.
 - Do not parse human output; always use `--json`.
-- For common failures and fixes, see `docs/automation/troubleshooting.md`.
+- For common failures and fixes, see [troubleshooting](troubleshooting.md).

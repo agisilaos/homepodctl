@@ -4,11 +4,13 @@
 |---|---|---|---|
 | `Not authorised to send Apple events` | Terminal/binary missing Automation permission | `homepodctl doctor --plain` | Open System Settings -> Privacy & Security -> Automation, allow terminal app to control Music |
 | `Could not connect to Music app` | Music is closed or not responsive | `homepodctl status --json` | Open Music.app, retry, then run `homepodctl doctor` |
-| `no playlists match` | Query mismatch or ambiguous naming | `homepodctl playlists --query "<text>" --json` | Use `--playlist-id` for exact selection |
-| `no native mapping for room=... playlist=...` | Missing config mapping | `homepodctl config get native.playlists.<room>.<playlist>` | Add mapping with `homepodctl config set native.playlists.<room>.<playlist> "<shortcut>"` |
-| `shortcuts run "<name>" failed` | Shortcut missing or runtime failure | `homepodctl doctor --json` and `shortcuts list` | Fix or recreate shortcut, then retry |
-| `no rooms provided` | Defaults missing and no room flags | `homepodctl config get defaults.rooms` | Set defaults: `homepodctl config set defaults.rooms "Bedroom"` |
-| Automation validation error (e.g. `steps[1].play.query`) | YAML shape/type error | `homepodctl automation validate -f routine.yaml --json` | Correct the reported path/field and re-run validation |
+| `no playlists match` | Query has no usable match | `homepodctl playlists --limit 0 --json` | Replace the play step's `query` with `playlistId: "YOUR_ID"` using the listed `persistentID`. |
+| `no native mapping` | No Shortcut for the room and playlist | `homepodctl config get "native.playlists.Home Office.Deep Focus"` | Substitute your own names in `homepodctl config set "native.playlists.Home Office.Deep Focus" "Play Focus"`. |
+| `no native volume mapping` | Missing discrete level | `homepodctl config get "native.volumeShortcuts.Home Office.25"` | Map that exact level with `homepodctl config set "native.volumeShortcuts.Home Office.25" "Office Volume 25"`. |
+| `shortcuts run` failed | Missing Shortcut or runtime failure | Check the room and `shortcuts list` | A Shortcut may already have changed playback. Check each affected room before retrying. |
+| `no rooms available for volume.set` | AirPlay could not infer selected outputs | `homepodctl status --json` | Supply `rooms` on the step or set `defaults.rooms` in the routine. |
+| `native play requires rooms` or `native volume.set requires rooms` | No native destination | Check file defaults and `homepodctl config get defaults.rooms` | Set routine defaults or explicit volume step rooms. Native playback cannot infer AirPlay outputs. |
+| Validation error such as `steps[1].timeout` | Invalid field on the second step | `homepodctl automation validate -f routine.yaml --json` | Count from zero and fix the indicated field. Wait durations range from `1s` to `10m`. |
 | `plan target did not return valid JSON` | Target command broke its internal JSON contract | `homepodctl plan ... --json` | Retry with the current version; if it persists, report the target command and arguments |
 
 Use this preflight when uncertain:
