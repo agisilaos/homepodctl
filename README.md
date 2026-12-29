@@ -212,8 +212,9 @@ Alternatively, play by a quoted playlist name or fuzzy query from your library:
 homepodctl play --playlist 'YOUR_PLAYLIST_NAME'
 ```
 
-Replace `YOUR_PLAYLIST_NAME` with a name from `homepodctl playlists`. A positional
-query picks the best match; to choose among multiple matches interactively:
+With AirPlay, a positional query or `--playlist` picks the highest-ranked match.
+For example, `mix` matches `Mix`, `Mix Tape`, `Road Mix`, then `Morning in Texas`
+(the letters m, i and x occur in order). Use `--choose` to select among matches.
 
 ```sh
 homepodctl play 'YOUR_SEARCH_TEXT' --choose
@@ -222,6 +223,18 @@ homepodctl play 'YOUR_SEARCH_TEXT' --choose
 With multiple matches, `play --choose` requires a terminal on stdin. The menu
 goes to stderr. If writing the menu fails, the command stops before reading
 a choice. For scripts, pass `--playlist-id` to select a specific playlist.
+
+Both `play` and `playlists --query` ignore case and trim the query.
+`playlists --query` looks for a continuous substring in the original spacing.
+AirPlay search also collapses whitespace and ignores emoji presentation
+selectors, zero-width joiners and word joiners. It ranks exact names first,
+then prefixes, other substrings and finally scattered letters in order.
+
+Earlier substrings win up to a starting offset of 50 UTF-8 bytes. Ties favor
+shorter normalized names in Unicode code points, then the original name
+lowercased, then Music library order. If a match surprises you, check
+`homepodctl playlists --limit 0 --plain` for the title and ID. A dry run skips
+the search. Native playback uses the configured Shortcut mapping for the name.
 
 See status (playback + outputs/route + backend connectivity/auth).
 Use `homepodctl status --help` for output fields and watch behavior:
@@ -832,6 +845,7 @@ This tool is macOS-only (it relies on `osascript` + Music.app, and optionally `s
 | Guide | What you’ll find |
 |---|---|
 | [Documentation index](docs/README.md) | Browse setup and reference guides |
+| [Offline performance checks](docs/performance.md) | Compare allocations, timings and generated output with fixture data |
 | [Dashboard](docs/tui-preview.md) | Control playback from the terminal |
 | [Changelog](CHANGELOG.md) | See release history |
 

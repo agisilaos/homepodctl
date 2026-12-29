@@ -1,10 +1,13 @@
-.PHONY: build test vet fmt fmt-check check-help update-help docs-check verify verify-core release-fixtures changelog-context release-check release-check-ci release release-dry-run
+.PHONY: build test bench-offline vet fmt fmt-check check-help update-help docs-check verify verify-core release-fixtures changelog-context release-check release-check-ci release release-dry-run
 
 build:
 	go build -o homepodctl ./cmd/homepodctl
 
 test:
 	go test ./...
+
+bench-offline:
+	go test -run '^$$' -bench '^BenchmarkOffline' -benchmem -benchtime=250ms ./cmd/homepodctl ./internal/music
 
 vet:
 	go vet ./...
