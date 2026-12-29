@@ -9,9 +9,11 @@ import (
 	"github.com/agisilaos/homepodctl/internal/native"
 )
 
+const completionUsage = "usage: homepodctl completion <bash|zsh|fish>\n       homepodctl completion install <bash|zsh|fish> [--path <file-or-dir>]"
+
 func cmdCompletion(args []string) {
 	if len(args) == 0 {
-		die(usageErrf("usage: homepodctl completion <bash|zsh|fish>\n       homepodctl completion install <bash|zsh|fish> [--path <file-or-dir>]"))
+		die(usageErrf(completionUsage))
 	}
 	if args[0] == "install" {
 		cmdCompletionInstall(args[1:])
@@ -23,7 +25,7 @@ func cmdCompletion(args []string) {
 	}
 	args = pos
 	if len(args) != 1 {
-		die(usageErrf("usage: homepodctl completion <bash|zsh|fish>\n       homepodctl completion install <bash|zsh|fish> [--path <file-or-dir>]"))
+		die(usageErrf(completionUsage))
 	}
 	shell := strings.ToLower(strings.TrimSpace(args[0]))
 	script, err := completionScript(shell)
@@ -52,55 +54,61 @@ func cmdCompletionInstall(args []string) {
 	}
 }
 
-func completionInstallPath(shell string, override string) (string, error) {
-	name, err := completionFileName(shell)
-	if err != nil {
-		return "", err
-	}
-	target := strings.TrimSpace(override)
-	if target != "" {
-		target = expandHomePath(target)
-		base := filepath.Base(target)
-		info, statErr := os.Stat(target)
-		if statErr == nil && info.IsDir() {
-			return filepath.Join(target, name), nil
-		}
-		if strings.HasSuffix(target, string(os.PathSeparator)) {
-			return filepath.Join(target, name), nil
-		}
-		if statErr != nil && os.IsNotExist(statErr) && filepath.Ext(target) == "" && base != name {
-			return filepath.Join(target, name), nil
-		}
-		return target, nil
-	}
-
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", err
-	}
-	switch shell {
-	case "bash":
-		return filepath.Join(home, ".local", "share", "bash-completion", "completions", name), nil
-	case "zsh":
-		return filepath.Join(home, ".zsh", "completions", name), nil
-	case "fish":
-		return filepath.Join(home, ".config", "fish", "completions", name), nil
-	default:
-		return "", usageErrf("unknown shell %q (expected bash, zsh, or fish)", shell)
-	}
+// Keep the order used in generated shell suggestions.
+var completionTargets = []struct{ shell, path string }{
+	{"bash", ".local/share/bash-completion/completions/homepodctl"},
+	{"zsh", ".zsh/completions/_homepodctl"},
+	{"fish", ".config/fish/completions/homepodctl.fish"},
 }
 
-func completionFileName(shell string) (string, error) {
-	switch shell {
-	case "bash":
-		return "homepodctl", nil
-	case "zsh":
-		return "_homepodctl", nil
-	case "fish":
-		return "homepodctl.fish", nil
-	default:
-		return "", usageErrf("unknown shell %q (expected bash, zsh, or fish)", shell)
+func completionShells() []string {
+	names := make([]string, len(completionTargets))
+	for i, target := range completionTargets {
+		names[i] = target.shell
 	}
+	return names
+}
+
+func completionInstallPath(shell string, override string) (string, error) {
+	var relative string
+	for _, target := range completionTargets {
+		if target.shell == shell {
+			relative = target.path
+			break
+		}
+	}
+	if relative == "" {
+		return "", unknownCompletionShell(shell)
+	}
+	target := strings.TrimSpace(override)
+	if target == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", fmt.Errorf("resolve home directory for %s completion: %w", shell, err)
+		}
+		return filepath.Join(home, relative), nil
+	}
+
+	// filepath.Join cleans trailing separators during tilde expansion. Preserve
+	// the explicit directory request even for an existing regular file.
+	directory := strings.HasSuffix(target, string(os.PathSeparator))
+	target = expandHomePath(target)
+	name := filepath.Base(relative)
+	if directory {
+		return filepath.Join(target, name), nil
+	}
+	info, err := os.Stat(target)
+	if err == nil && info.IsDir() {
+		return filepath.Join(target, name), nil
+	}
+	if os.IsNotExist(err) && filepath.Ext(target) == "" && filepath.Base(target) != name {
+		return filepath.Join(target, name), nil
+	}
+	return target, nil
+}
+
+func unknownCompletionShell(shell string) error {
+	return usageErrf("unknown shell %q (expected bash, zsh, or fish)", shell)
 }
 
 func installCompletion(shell string, override string) (string, error) {
@@ -113,31 +121,27 @@ func installCompletion(shell string, override string) (string, error) {
 		return "", err
 	}
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-		return "", err
+		return "", fmt.Errorf("create completion directory: %w", err)
 	}
 	if err := os.WriteFile(target, []byte(script), 0o644); err != nil {
-		return "", err
+		return "", fmt.Errorf("write completion: %w", err)
 	}
 	return target, nil
 }
 
 func expandHomePath(path string) string {
-	if path == "~" {
-		home, err := os.UserHomeDir()
-		if err == nil {
-			return home
-		}
-		return path
-	}
-	prefix := "~" + string(os.PathSeparator)
-	if !strings.HasPrefix(path, prefix) {
+	suffix, ok := strings.CutPrefix(path, "~"+string(os.PathSeparator))
+	if !ok && path != "~" {
 		return path
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return path
 	}
-	return filepath.Join(home, strings.TrimPrefix(path, prefix))
+	if path == "~" {
+		return home
+	}
+	return filepath.Join(home, suffix)
 }
 
 type completionValues struct {
@@ -206,16 +210,6 @@ func validateCompletionCandidates(kind string, candidates []string) error {
 	return nil
 }
 
-func (values completionValues) validate() error {
-	if err := validateCompletionCandidates("alias", values.aliases); err != nil {
-		return err
-	}
-	if err := validateCompletionCandidates("room", values.rooms); err != nil {
-		return err
-	}
-	return validateCompletionCandidates("playlist", values.playlists)
-}
-
 func validateFishCompletionCandidates(kind string, candidates []string) error {
 	for _, candidate := range candidates {
 		if strings.ContainsRune(candidate, '\t') {
@@ -225,14 +219,14 @@ func validateFishCompletionCandidates(kind string, candidates []string) error {
 	return nil
 }
 
-func (values completionValues) validateFish() error {
-	if err := validateFishCompletionCandidates("alias", values.aliases); err != nil {
+func (values completionValues) validateWith(check func(string, []string) error) error {
+	if err := check("alias", values.aliases); err != nil {
 		return err
 	}
-	if err := validateFishCompletionCandidates("room", values.rooms); err != nil {
+	if err := check("room", values.rooms); err != nil {
 		return err
 	}
-	return validateFishCompletionCandidates("playlist", values.playlists)
+	return check("playlist", values.playlists)
 }
 
 func completionScript(shell string) (string, error) {
@@ -244,7 +238,7 @@ func completionScript(shell string) (string, error) {
 }
 
 func renderCompletion(shell string, values completionValues) (string, error) {
-	if err := values.validate(); err != nil {
+	if err := values.validateWith(validateCompletionCandidates); err != nil {
 		return "", err
 	}
 
@@ -254,12 +248,12 @@ func renderCompletion(shell string, values completionValues) (string, error) {
 	case "zsh":
 		return renderZshCompletion(values), nil
 	case "fish":
-		if err := values.validateFish(); err != nil {
+		if err := values.validateWith(validateFishCompletionCandidates); err != nil {
 			return "", err
 		}
 		return renderFishCompletion(values), nil
 	default:
-		return "", usageErrf("unknown shell %q (expected bash, zsh, or fish)", shell)
+		return "", unknownCompletionShell(shell)
 	}
 }
 

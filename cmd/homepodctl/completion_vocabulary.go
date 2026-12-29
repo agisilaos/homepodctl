@@ -75,7 +75,7 @@ func newCompletionVocabulary(values completionValues) completionVocabulary {
 		"aliases": values.aliases, "rooms": values.rooms, "playlists": values.playlists,
 		"presets": automationPresetNames(), "schemas": schemaNames(), "backends": {"airplay", "native"},
 		"defaults": {"defaults.backend", "defaults.playlistId", "defaults.rooms", "defaults.shuffle", "defaults.volume"},
-		"shells":   {"bash", "zsh", "fish"}, "booleans": {"true", "false"},
+		"shells":   completionShells(), "booleans": {"true", "false"},
 	}}
 	paths := make(map[string]bool)
 	for name := range commandFlagSpecs {

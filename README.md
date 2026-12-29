@@ -596,6 +596,13 @@ homepodctl completion install bash
 homepodctl completion install fish
 ```
 
+To install in a custom directory, end the path with a slash. For example,
+`homepodctl completion install zsh --path '~/scripts.d/'` creates
+`~/scripts.d/_homepodctl`. A new `~/scripts.d` without the slash is a file.
+An existing directory always receives the shell’s default filename. A new
+extensionless name is a directory unless it is the default filename itself.
+An existing file without a trailing slash is replaced.
+
 Manual load snippets:
 
 ```sh
