@@ -331,16 +331,13 @@ func TestExecuteAutomationVolume_AirplayUsesGivenRooms(t *testing.T) {
 
 func TestExecuteAutomationWait_SuccessAndTimeout(t *testing.T) {
 	origGetNowPlaying := playbackApp.nowPlayingFn
-	origSleepFn := sleepFn
 	t.Cleanup(func() {
 		playbackApp.nowPlayingFn = origGetNowPlaying
-		sleepFn = origSleepFn
 	})
 
 	playbackApp.nowPlayingFn = func(context.Context) (music.NowPlaying, error) {
 		return music.NowPlaying{PlayerState: "playing"}, nil
 	}
-	sleepFn = func(time.Duration) {}
 	if err := (automationWait{State: "playing", timeout: 50 * time.Millisecond}).execute(context.Background(), nil); err != nil {
 		t.Fatalf("executeAutomationWait success: %v", err)
 	}

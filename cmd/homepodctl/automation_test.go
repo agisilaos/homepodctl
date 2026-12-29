@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -95,5 +97,43 @@ func TestExecuteAutomationPlayNative(t *testing.T) {
 	}
 	if called != 1 {
 		t.Fatalf("runNativeShortcut calls=%d, want 1", called)
+	}
+}
+
+func TestAutomationPresetFiles(t *testing.T) {
+	dir := "../../docs/automation/presets"
+	files, err := filepath.Glob(filepath.Join(dir, "*.yaml"))
+	if err != nil || len(files) != len(automationPresets) {
+		t.Fatalf("preset files=%v err=%v", files, err)
+	}
+	for _, name := range automationPresetNames() {
+		want, err := loadAutomationFile(filepath.Join(dir, name+".yaml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := automationPreset(name)
+		if err != nil || !reflect.DeepEqual(&got, want) {
+			t.Errorf("%s differs from documented preset: %+v, %v", name, got, err)
+		}
+		if err := validateAutomation(want); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func TestAutomationPresetIsolation(t *testing.T) {
+	a, err := automationPreset("party")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Defaults.Rooms[0] = "Other"
+	*a.Defaults.Volume = 0
+	*a.Defaults.Shuffle = false
+	if a.Steps[0].Rooms[0] != "Living Room" || *a.Steps[2].Value != 55 {
+		t.Fatal("step values alias defaults")
+	}
+	b, err := automationPreset("party")
+	if err != nil || b.Defaults.Rooms[0] != "Living Room" || *b.Defaults.Volume != 55 || !*b.Defaults.Shuffle {
+		t.Fatalf("preset shared mutable state: %+v, %v", b, err)
 	}
 }

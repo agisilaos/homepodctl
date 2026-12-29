@@ -114,7 +114,7 @@ steps:
 ### `defaults`
 
 - `backend`: `airplay` or `native`.
-- `rooms`: array of device names.
+- `rooms`: array of nonblank device names.
 - `volume`: integer `0..100`.
 - `shuffle`: boolean.
 
@@ -126,7 +126,7 @@ steps:
   - required: exactly one of `query` or `playlistId`
 - `volume.set`: set volume.
   - required: `value` (`0..100`)
-  - optional: `rooms` (if omitted, fallback rules apply)
+  - optional: `rooms` (each name must be nonblank, fallback rules apply for an empty or omitted list)
 - `wait`: wait for player state.
   - required: `state` (`playing|paused|stopped`)
   - required: `timeout` (`1s` to `10m`)
@@ -213,4 +213,5 @@ homepodctl automation plan -f morning.yaml --json
 homepodctl automation run -f morning.yaml --dry-run
 homepodctl automation run -f morning.yaml --json --no-input
 homepodctl automation validate -f - < morning.yaml
+homepodctl plan automation run -f - --json < morning.yaml
 ```

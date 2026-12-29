@@ -5,9 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
-	"sort"
+	"slices"
 	"strings"
 )
 
@@ -40,13 +41,8 @@ func cmdSchema(args []string) {
 		die(usageErrf("usage: homepodctl schema [<name>] [--json]"))
 	}
 
-	names := make([]string, 0, len(cliSchemas))
-	for name := range cliSchemas {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-
 	if len(pos) == 0 {
+		names := slices.Sorted(maps.Keys(cliSchemas))
 		if jsonOut {
 			writeJSON(schemaIndex{Schemas: names})
 			return
@@ -208,7 +204,12 @@ func canonicalPlanTargetArgs(command string, args []string, prefixLen int) ([]st
 func runPlanTarget(cmd string, args []string) (map[string]any, error) {
 	childArgs := append([]string{cmd}, args...)
 	child := exec.Command(os.Args[0], childArgs...)
-	child.Env = os.Environ()
+	if cmd == "automation" && len(args) > 0 && args[0] == "run" {
+		flags, _, _, err := parseCommandArgs("automation run", args[1:])
+		if err == nil && automationFilePath(flags) == "-" {
+			child.Stdin = os.Stdin
+		}
+	}
 
 	var stdout bytes.Buffer
 	var stderr bytes.Buffer
@@ -242,8 +243,8 @@ func printPlanResponse(resp planResponse) {
 		name, _ := resp.Plan["name"].(string)
 		mode, _ := resp.Plan["mode"].(string)
 		ok, _ := resp.Plan["ok"].(bool)
-		steps := anyObjects(resp.Plan["steps"])
-		fmt.Fprintf(checkedOutput{os.Stdout}, "plan command=automation name=%q mode=%s ok=%t steps=%d\n", name, mode, ok, len(steps))
+		steps := countObjects(resp.Plan["steps"])
+		fmt.Fprintf(checkedOutput{os.Stdout}, "plan command=automation name=%q mode=%s ok=%t steps=%d\n", name, mode, ok, steps)
 		return
 	}
 	action, _ := resp.Plan["action"].(string)
@@ -265,19 +266,15 @@ func printPlanResponse(resp planResponse) {
 	fmt.Fprintln(w)
 }
 
-func anyObjects(v any) []map[string]any {
-	arr, ok := v.([]any)
-	if !ok {
-		return nil
-	}
-	out := make([]map[string]any, 0, len(arr))
-	for _, item := range arr {
-		m, ok := item.(map[string]any)
-		if ok {
-			out = append(out, m)
+func countObjects(v any) int {
+	items, _ := v.([]any)
+	count := 0
+	for _, item := range items {
+		if _, ok := item.(map[string]any); ok {
+			count++
 		}
 	}
-	return out
+	return count
 }
 
 func anyStrings(v any) []string {

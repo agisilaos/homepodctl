@@ -707,6 +707,12 @@ This tool is macOS-only (it relies on `osascript` + Music.app, and optionally `s
 
 Start with the [user quickstart](docs/automation/quickstart-user.md) or [agent quickstart](docs/automation/quickstart-agent.md). See the [CLI specification](docs/automation-v1-cli-spec.md) and [troubleshooting guide](docs/automation/troubleshooting.md).
 
+Preview a routine from stdin with `homepodctl plan automation run -f - --json < routine.yaml`.
+The wrapper returns the dry run under `plan`. A failed child exits through the wrapper with code 1.
+Dry runs check `--no-input` values too. Each `volume.set` room name must contain
+a non-space character. Omit `rooms` to use the usual fallback. Wait steps stop
+polling on cancellation and shorten the final delay to the remaining wait time.
+
 Inspect the [preset templates](docs/automation/presets/) before running them.
 
 [Morning](docs/automation/presets/morning.yaml) · [Focus](docs/automation/presets/focus.yaml) · [Winddown](docs/automation/presets/winddown.yaml) · [Party](docs/automation/presets/party.yaml) · [Reset](docs/automation/presets/reset.yaml)

@@ -16,14 +16,16 @@ import (
 )
 
 type playBackendRecorder struct {
-	calls        []string
-	matches      []music.UserPlaylist
-	nowPlaying   music.NowPlaying
-	nowErr       error
-	searchErr    error
-	lookupErr    error
-	volumeErr    error
-	playlistName string
+	calls                []string
+	matches              []music.UserPlaylist
+	nowPlaying           music.NowPlaying
+	nowErr               error
+	searchErr            error
+	lookupErr            error
+	volumeErr            error
+	volumeErrRoom        string
+	routeErr, shuffleErr error
+	playlistName         string
 }
 
 func recordPlayBackend(t *testing.T) *playBackendRecorder {
@@ -52,15 +54,18 @@ func recordPlayBackend(t *testing.T) *playBackendRecorder {
 	}
 	playbackApp.setRouteFn = func(_ context.Context, rooms []string) error {
 		r.calls = append(r.calls, "outputs:"+strings.Join(rooms, ","))
-		return nil
+		return r.routeErr
 	}
 	playbackApp.setVolumeFn = func(_ context.Context, room string, volume int) error {
 		r.calls = append(r.calls, fmt.Sprintf("volume:%s:%d", room, volume))
-		return r.volumeErr
+		if r.volumeErrRoom == "" || r.volumeErrRoom == room {
+			return r.volumeErr
+		}
+		return nil
 	}
 	setShuffle = func(_ context.Context, shuffle bool) error {
 		r.calls = append(r.calls, fmt.Sprintf("shuffle:%t", shuffle))
-		return nil
+		return r.shuffleErr
 	}
 	playPlaylistByID = func(_ context.Context, id string) error {
 		r.calls = append(r.calls, "play:"+id)

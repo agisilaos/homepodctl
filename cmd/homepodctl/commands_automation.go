@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -72,9 +73,9 @@ func cmdAutomation(ctx context.Context, cfg *native.Config, args []string) {
 	case "run":
 		cmdAutomationRun(ctx, cfg, args[1:])
 	case "validate":
-		cmdAutomationValidate(cfg, args[1:])
+		cmdAutomationPreview("validate", nil, args[1:])
 	case "plan":
-		cmdAutomationPlan(cfg, args[1:])
+		cmdAutomationPreview("plan", cfg, args[1:])
 	case "init":
 		cmdAutomationInit(args[1:])
 	default:
@@ -82,22 +83,22 @@ func cmdAutomation(ctx context.Context, cfg *native.Config, args []string) {
 	}
 }
 
-func cmdAutomationRun(ctx context.Context, cfg *native.Config, args []string) {
-	flags, positionals, err := parseArgs("automation run", args)
+func automationCommandPlan(mode string, cfg *native.Config, args []string) (resolvedAutomationPlan, parsedArgs) {
+	flags, pos, err := parseArgs("automation "+mode, args)
 	if err != nil {
 		die(err)
 	}
-	if len(positionals) != 0 {
-		die(usageErrf("usage: homepodctl automation run -f <file|-> [--dry-run] [--json] [--no-input]"))
+	if len(pos) != 0 {
+		if mode == "run" {
+			die(usageErrf("usage: homepodctl automation run -f <file|-> [--dry-run] [--json] [--no-input]"))
+		}
+		die(usageErrf("usage: homepodctl automation %s -f <file|-> [--json]", mode))
 	}
-	filePath, err := parseAutomationFileFlag(flags)
-	if err != nil {
-		die(err)
-	}
-	if strings.TrimSpace(filePath) == "" {
+	path := automationFilePath(flags)
+	if path == "" {
 		die(usageErrf("--file is required"))
 	}
-	doc, err := loadAutomationFile(filePath)
+	doc, err := loadAutomationFile(path)
 	if err != nil {
 		die(err)
 	}
@@ -105,7 +106,18 @@ func cmdAutomationRun(ctx context.Context, cfg *native.Config, args []string) {
 	if err != nil {
 		die(err)
 	}
+	return plan, flags
+}
 
+func automationFilePath(flags parsedArgs) string {
+	if path := strings.TrimSpace(flags.string("file")); path != "" {
+		return path
+	}
+	return strings.TrimSpace(flags.string("f"))
+}
+
+func cmdAutomationRun(ctx context.Context, cfg *native.Config, args []string) {
+	plan, flags := automationCommandPlan("run", cfg, args)
 	dryRun, _, err := flags.boolStrict("dry-run")
 	if err != nil {
 		die(err)
@@ -114,13 +126,13 @@ func cmdAutomationRun(ctx context.Context, cfg *native.Config, args []string) {
 	if err != nil {
 		die(err)
 	}
+	if _, _, err := flags.boolStrict("no-input"); err != nil {
+		die(err)
+	}
 	if dryRun {
 		result := previewAutomationPlan("dry-run", plan)
 		emitAutomationResult(result, jsonOut)
 		return
-	}
-	if _, _, err := flags.boolStrict("no-input"); err != nil {
-		die(err)
 	}
 	// automation runs can include waits; use a longer timeout than one-off commands.
 	runCtx, cancel := context.WithTimeout(ctx, 15*time.Minute)
@@ -133,66 +145,13 @@ func cmdAutomationRun(ctx context.Context, cfg *native.Config, args []string) {
 	}
 }
 
-func cmdAutomationValidate(_ *native.Config, args []string) {
-	flags, positionals, err := parseArgs("automation validate", args)
-	if err != nil {
-		die(err)
-	}
-	if len(positionals) != 0 {
-		die(usageErrf("usage: homepodctl automation validate -f <file|-> [--json]"))
-	}
-	filePath, err := parseAutomationFileFlag(flags)
-	if err != nil {
-		die(err)
-	}
-	if strings.TrimSpace(filePath) == "" {
-		die(usageErrf("--file is required"))
-	}
-	doc, err := loadAutomationFile(filePath)
-	if err != nil {
-		die(err)
-	}
-	plan, err := compileAutomationPlan(nil, doc)
-	if err != nil {
-		die(err)
-	}
-	result := previewAutomationPlan("validate", plan)
+func cmdAutomationPreview(mode string, cfg *native.Config, args []string) {
+	plan, flags := automationCommandPlan(mode, cfg, args)
 	jsonOut, _, err := flags.boolStrict("json")
 	if err != nil {
 		die(err)
 	}
-	emitAutomationResult(result, jsonOut)
-}
-
-func cmdAutomationPlan(cfg *native.Config, args []string) {
-	flags, positionals, err := parseArgs("automation plan", args)
-	if err != nil {
-		die(err)
-	}
-	if len(positionals) != 0 {
-		die(usageErrf("usage: homepodctl automation plan -f <file|-> [--json]"))
-	}
-	filePath, err := parseAutomationFileFlag(flags)
-	if err != nil {
-		die(err)
-	}
-	if strings.TrimSpace(filePath) == "" {
-		die(usageErrf("--file is required"))
-	}
-	doc, err := loadAutomationFile(filePath)
-	if err != nil {
-		die(err)
-	}
-	plan, err := compileAutomationPlan(cfg, doc)
-	if err != nil {
-		die(err)
-	}
-	result := previewAutomationPlan("plan", plan)
-	jsonOut, _, err := flags.boolStrict("json")
-	if err != nil {
-		die(err)
-	}
-	emitAutomationResult(result, jsonOut)
+	emitAutomationResult(previewAutomationPlan(mode, plan), jsonOut)
 }
 
 func cmdAutomationInit(args []string) {
@@ -228,22 +187,6 @@ func cmdAutomationInit(args []string) {
 		return
 	}
 	fmt.Fprint(checkedOutput{os.Stdout}, string(b))
-}
-
-func parseAutomationFileFlag(flags parsedArgs) (string, error) {
-	path := strings.TrimSpace(flags.string("file"))
-	if path != "" {
-		return path, nil
-	}
-	short := flags.strings("f")
-	if len(short) == 0 {
-		return "", nil
-	}
-	path = strings.TrimSpace(short[len(short)-1])
-	if path == "" {
-		return "", usageErrf("--file is required")
-	}
-	return path, nil
 }
 
 func automationResultFromPlan(mode string, plan resolvedAutomationPlan) automationCommandResult {
@@ -292,39 +235,26 @@ type automationPresetDefinition struct {
 	build func() automationFile
 }
 
+func playbackPreset(name, query string, rooms []string, volume int, shuffle bool, timeout string) automationPresetDefinition {
+	return automationPresetDefinition{name, func() automationFile {
+		return automationFile{
+			Version: "1", Name: name,
+			Defaults: automationDefaults{Backend: "airplay", Rooms: slices.Clone(rooms), Volume: intPtr(volume), Shuffle: boolPtr(shuffle)},
+			Steps: []automationStep{
+				{Type: "out.set", Rooms: slices.Clone(rooms)},
+				{Type: "play", Query: query},
+				{Type: "volume.set", Value: intPtr(volume)},
+				{Type: "wait", State: "playing", Timeout: timeout},
+			},
+		}
+	}}
+}
+
 var automationPresets = []automationPresetDefinition{
-	{"morning", func() automationFile {
-		return automationFile{
-			Version:  "1",
-			Name:     "morning",
-			Defaults: automationDefaults{Backend: "airplay", Rooms: []string{"Bedroom"}, Volume: intPtr(30), Shuffle: boolPtr(false)},
-			Steps:    []automationStep{{Type: "out.set", Rooms: []string{"Bedroom"}}, {Type: "play", Query: "Morning Mix"}, {Type: "volume.set", Value: intPtr(30)}, {Type: "wait", State: "playing", Timeout: "20s"}},
-		}
-	}},
-	{"focus", func() automationFile {
-		return automationFile{
-			Version:  "1",
-			Name:     "focus",
-			Defaults: automationDefaults{Backend: "airplay", Rooms: []string{"Office"}, Volume: intPtr(25), Shuffle: boolPtr(false)},
-			Steps:    []automationStep{{Type: "out.set", Rooms: []string{"Office"}}, {Type: "play", Query: "Deep Focus"}, {Type: "volume.set", Value: intPtr(25)}, {Type: "wait", State: "playing", Timeout: "20s"}},
-		}
-	}},
-	{"winddown", func() automationFile {
-		return automationFile{
-			Version:  "1",
-			Name:     "winddown",
-			Defaults: automationDefaults{Backend: "airplay", Rooms: []string{"Bedroom"}, Volume: intPtr(20), Shuffle: boolPtr(false)},
-			Steps:    []automationStep{{Type: "out.set", Rooms: []string{"Bedroom"}}, {Type: "play", Query: "Evening Ambient"}, {Type: "volume.set", Value: intPtr(20)}, {Type: "wait", State: "playing", Timeout: "20s"}},
-		}
-	}},
-	{"party", func() automationFile {
-		return automationFile{
-			Version:  "1",
-			Name:     "party",
-			Defaults: automationDefaults{Backend: "airplay", Rooms: []string{"Living Room", "Kitchen"}, Volume: intPtr(55), Shuffle: boolPtr(true)},
-			Steps:    []automationStep{{Type: "out.set", Rooms: []string{"Living Room", "Kitchen"}}, {Type: "play", Query: "Party Mix"}, {Type: "volume.set", Value: intPtr(55)}, {Type: "wait", State: "playing", Timeout: "30s"}},
-		}
-	}},
+	playbackPreset("morning", "Morning Mix", []string{"Bedroom"}, 30, false, "20s"),
+	playbackPreset("focus", "Deep Focus", []string{"Office"}, 25, false, "20s"),
+	playbackPreset("winddown", "Evening Ambient", []string{"Bedroom"}, 20, false, "20s"),
+	playbackPreset("party", "Party Mix", []string{"Living Room", "Kitchen"}, 55, true, "30s"),
 	{"reset", func() automationFile {
 		return automationFile{
 			Version:  "1",

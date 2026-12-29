@@ -134,6 +134,9 @@ func (st automationWait) execute(ctx context.Context, _ *native.Config) error {
 	deadline := time.Now().Add(st.timeout)
 	want := st.State
 	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		np, err := playbackApp.NowPlaying(ctx)
 		if err != nil {
 			return err
@@ -141,14 +144,14 @@ func (st automationWait) execute(ctx context.Context, _ *native.Config) error {
 		if strings.ToLower(strings.TrimSpace(np.PlayerState)) == want {
 			return nil
 		}
-		if time.Now().After(deadline) {
+		remaining := time.Until(deadline)
+		if remaining <= 0 {
 			return fmt.Errorf("wait timeout after %s for state=%s", st.timeout.String(), want)
 		}
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		default:
+		case <-time.After(min(time.Second, remaining)):
 		}
-		sleepFn(1 * time.Second)
 	}
 }

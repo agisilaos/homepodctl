@@ -365,6 +365,9 @@ Notes:
   - plan executes the target command in dry-run JSON mode.
   - automation planning supports only automation run in this mode.
   - plan automation run compiles an offline recipe; live lookups and preconditions are deferred until execution.
+  - pipe a routine into homepodctl plan automation run -f - --json to preview stdin.
+  - child command failures exit 1. Use automation validate directly for validation exit codes.
+  - AirPlay play and volume can read Music to infer outputs when rooms are unspecified.
   - the automation result appears under plan in the envelope, with mode=dry-run.
   - use --json for a machine-friendly envelope containing the planned action.
 `)

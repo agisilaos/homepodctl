@@ -91,8 +91,8 @@ func TestParsePlanArgs_InvalidJSONBool(t *testing.T) {
 func TestAnyHelpers(t *testing.T) {
 	t.Parallel()
 
-	objs := anyObjects([]any{map[string]any{"a": 1}, "skip"})
-	if len(objs) != 1 {
+	objs := countObjects([]any{map[string]any{"a": 1}, "skip"})
+	if objs != 1 {
 		t.Fatalf("objs=%v", objs)
 	}
 	ss := anyStrings([]any{"Bedroom", " ", 1, ""})

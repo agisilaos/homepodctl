@@ -17,11 +17,7 @@ func loadAutomationFile(path string) (*automationFile, error) {
 	if err != nil {
 		return nil, err
 	}
-	doc, err := parseAutomationBytes(b)
-	if err != nil {
-		return nil, err
-	}
-	return doc, nil
+	return parseAutomationBytes(b)
 }
 
 func readAutomationInput(path string) ([]byte, error) {
@@ -88,7 +84,11 @@ func validateAutomationDefaults(path string, d automationDefaults) error {
 	if d.Volume != nil && (*d.Volume < 0 || *d.Volume > 100) {
 		return automationValidationErrf("%s.volume: expected 0..100", path)
 	}
-	for i, r := range d.Rooms {
+	return validateAutomationRooms(path, d.Rooms)
+}
+
+func validateAutomationRooms(path string, rooms []string) error {
+	for i, r := range rooms {
 		if strings.TrimSpace(r) == "" {
 			return automationValidationErrf("%s.rooms[%d]: must be non-empty", path, i)
 		}
@@ -107,11 +107,7 @@ func validateAutomationStep(i int, st automationStep) error {
 		if len(st.Rooms) == 0 {
 			return automationValidationErrf("%s.rooms: required for out.set", path)
 		}
-		for j, r := range st.Rooms {
-			if strings.TrimSpace(r) == "" {
-				return automationValidationErrf("%s.rooms[%d]: must be non-empty", path, j)
-			}
-		}
+		return validateAutomationRooms(path, st.Rooms)
 	case "play":
 		hasQ := strings.TrimSpace(st.Query) != ""
 		hasID := strings.TrimSpace(st.PlaylistID) != ""
@@ -125,6 +121,7 @@ func validateAutomationStep(i int, st automationStep) error {
 		if *st.Value < 0 || *st.Value > 100 {
 			return automationValidationErrf("%s.value: expected 0..100", path)
 		}
+		return validateAutomationRooms(path, st.Rooms)
 	case "wait":
 		s := strings.TrimSpace(st.State)
 		if s != "playing" && s != "paused" && s != "stopped" {

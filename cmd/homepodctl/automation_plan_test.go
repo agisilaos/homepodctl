@@ -92,7 +92,7 @@ steps:
 		out := captureStdout(t, func() {
 			args := []string{"-f", file, "--json"}
 			if mode == "plan" {
-				cmdAutomationPlan(cfg, args)
+				cmdAutomation(context.Background(), cfg, append([]string{"plan"}, args...))
 			} else {
 				if mode == "dry-run" {
 					args = append(args, "--dry-run")
@@ -494,5 +494,38 @@ func TestAutomationCancellationStopsLaterSteps(t *testing.T) {
 	}
 	if result.Steps[1].Error != context.Canceled.Error() {
 		t.Fatalf("canceled step: %+v", result.Steps[1])
+	}
+}
+
+func TestAutomationExecutionPreconditions(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		step  automationStepPayload
+		cfg   *native.Config
+		want  string
+		reads bool
+	}{
+		{"play config", automationPlay{Backend: "native"}, nil, "requires config", false},
+		{"play rooms", automationPlay{Backend: "native"}, &native.Config{}, "requires rooms", false},
+		{"volume config", automationVolumeSet{Backend: "native"}, nil, "requires config", false},
+		{"volume rooms", automationVolumeSet{Backend: "native"}, &native.Config{}, "requires rooms", false},
+		{"native route", automationOutSet{Backend: "native", Rooms: []string{"Room"}}, &native.Config{}, "only supports backend=airplay", false},
+		{"empty route", automationVolumeSet{Backend: "airplay"}, nil, "no rooms available", true},
+		{"wait observation", automationWait{State: "playing", timeout: time.Second}, nil, "observation failed", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := recordPlayBackend(t)
+			if tc.name == "wait observation" {
+				r.nowErr = errors.New(tc.want)
+			}
+			err := tc.step.execute(t.Context(), tc.cfg)
+			var want []string
+			if tc.reads {
+				want = []string{"now"}
+			}
+			if err == nil || !strings.Contains(err.Error(), tc.want) || !reflect.DeepEqual(r.calls, want) {
+				t.Fatalf("err=%v calls=%v", err, r.calls)
+			}
+		})
 	}
 }

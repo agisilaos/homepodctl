@@ -32,7 +32,6 @@ var (
 	configPath           = native.ConfigPath
 	loadConfigOptional   = native.LoadConfigOptional
 	newStatusTicker      = func(d time.Duration) statusTicker { return realStatusTicker{ticker: time.NewTicker(d)} }
-	sleepFn              = time.Sleep
 	verbose              bool
 	quiet                bool
 	jsonErrorOut         bool

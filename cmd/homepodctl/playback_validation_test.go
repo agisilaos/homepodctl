@@ -14,25 +14,33 @@ import (
 func TestAirplayValidatesPlaylistBeforeSettings(t *testing.T) {
 	for _, command := range []string{"play", "alias", "automation"} {
 		for _, tc := range []struct {
-			name, query, id, wantErr        string
-			searchErr, lookupErr, volumeErr error
-			noMatches                       bool
-			wantCalls                       []string
+			name, query, id, wantErr                              string
+			searchErr, lookupErr, volumeErr, routeErr, shuffleErr error
+			volumeErrRoom                                         string
+			noMatches                                             bool
+			wantCalls                                             []string
 		}{
 			{name: "query", query: "Focus Mix", wantCalls: []string{"search:Focus Mix"}},
 			{name: "ID", id: " A ", wantCalls: []string{"lookup:A"}},
 			{name: "search failure", query: "Focus Mix", searchErr: errors.New("search failed"), wantErr: "search failed", wantCalls: []string{"search:Focus Mix"}},
 			{name: "missing query", query: "Missing", noMatches: true, wantErr: "Missing", wantCalls: []string{"search:Missing"}},
 			{name: "volume failure retains selected outputs", id: "A", volumeErr: errors.New("volume failed"), wantErr: "volume failed", wantCalls: []string{"lookup:A", "outputs:Bedroom", "volume:Bedroom:30"}},
+			{name: "route failure", id: "A", routeErr: errors.New("route failed"), wantErr: "route failed", wantCalls: []string{"lookup:A", "outputs:Bedroom"}},
+			{name: "second room failure", id: "A", volumeErrRoom: "Office", volumeErr: errors.New("volume failed"), wantErr: "volume failed", wantCalls: []string{"lookup:A", "outputs:Bedroom,Office,Hall", "volume:Bedroom:30", "volume:Office:30"}},
+			{name: "shuffle failure", id: "A", shuffleErr: errors.New("shuffle failed"), wantErr: "shuffle failed", wantCalls: []string{"lookup:A", "outputs:Bedroom", "volume:Bedroom:30", "shuffle:true"}},
 			{name: "stale ID", id: " A ", lookupErr: errors.New("playlist missing"), wantErr: "playlist missing", wantCalls: []string{"lookup:A"}},
 		} {
 			t.Run(command+"/"+tc.name, func(t *testing.T) {
 				r := recordPlayBackend(t)
 				r.searchErr, r.lookupErr, r.volumeErr = tc.searchErr, tc.lookupErr, tc.volumeErr
+				r.routeErr, r.shuffleErr, r.volumeErrRoom = tc.routeErr, tc.shuffleErr, tc.volumeErrRoom
 				if tc.noMatches {
 					r.matches = nil
 				}
 				cfg := &native.Config{Defaults: native.DefaultsConfig{Backend: "airplay", Rooms: []string{"Bedroom"}, Volume: intPtr(30), Shuffle: true}}
+				if tc.volumeErrRoom != "" {
+					cfg.Defaults.Rooms = []string{"Bedroom", "Office", "Hall"}
+				}
 				var err error
 				out, recovered := captureStdoutAndRecover(t, func() {
 					switch command {
@@ -46,7 +54,7 @@ func TestAirplayValidatesPlaylistBeforeSettings(t *testing.T) {
 						cfg.Aliases = map[string]native.Alias{"test": {Playlist: tc.query, PlaylistID: tc.id, Shuffle: boolPtr(true)}}
 						cmdRun(context.Background(), cfg, []string{"test", "--json"})
 					case "automation":
-						err = (automationPlay{Backend: "airplay", Rooms: []string{"Bedroom"}, Query: tc.query, PlaylistID: tc.id, Volume: intPtr(30), Shuffle: boolPtr(true)}).execute(context.Background(), cfg)
+						err = (automationPlay{Backend: "airplay", Rooms: cfg.Defaults.Rooms, Query: tc.query, PlaylistID: tc.id, Volume: intPtr(30), Shuffle: boolPtr(true)}).execute(context.Background(), cfg)
 					}
 				})
 				if recovered != nil {
