@@ -22,6 +22,7 @@ func TestAliasReceiptsReportResolvedTargets(t *testing.T) {
 		calls        []string
 	}{
 		{"query", native.Alias{Playlist: "Focus"}, false, "Focus", "A", []string{"search:Focus", "outputs:Office", "play:A", "now"}},
+		{"padded preview", native.Alias{PlaylistID: " A "}, true, "", "A", nil},
 		{"pinned", native.Alias{Playlist: "Stale", PlaylistID: " A "}, false, "", "A", []string{"lookup:A", "outputs:Office", "play:A", "now"}},
 		{"native preview", native.Alias{Backend: "native", PlaylistID: "A"}, true, "A", "A", nil},
 		{"native lookup", native.Alias{Backend: "native", PlaylistID: "A"}, false, "Focus Mix", "A", []string{"lookup:A", "shortcut:Start"}},
@@ -40,13 +41,31 @@ func TestAliasReceiptsReportResolvedTargets(t *testing.T) {
 	}
 }
 
+func TestBlankPinnedIDCannotFallThroughToPlayback(t *testing.T) {
+	r := recordPlayBackend(t)
+	cfg := &native.Config{
+		Defaults: native.DefaultsConfig{Backend: "airplay", Rooms: []string{"Office"}},
+		Aliases:  map[string]native.Alias{"mix": {Playlist: "Focus", PlaylistID: "   "}},
+	}
+	if table := captureStdout(t, func() { cmdAliases(cfg, nil) }); !strings.Contains(table, "invalid playlistId") {
+		t.Errorf("table = %q", table)
+	}
+	for _, args := range [][]string{{"mix"}, {"mix", "--dry-run"}} {
+		out, recovered := captureStdoutAndRecover(t, func() { cmdRun(t.Context(), cfg, args) })
+		fatal, ok := recovered.(cliFatal)
+		if !ok || !strings.Contains(fatal.err.Error(), "playlist persistent ID is required") || out != "" || len(r.calls) > 0 {
+			t.Fatalf("args=%v panic=%v out=%q calls=%v", args, recovered, out, r.calls)
+		}
+	}
+}
+
 func TestAliasListPreservesLabelAndShowsEffectiveTarget(t *testing.T) {
 	for _, tc := range []struct{ backend, shortcut, target, id, shown string }{
 		{"airplay", "", "Label", "PIN", "PIN"},
 		{"native", "", "Label", "", "Label"},
 		{"airplay", "Wake", "shortcut:Wake", "", "shortcut:Wake"},
 	} {
-		cfg := &native.Config{Defaults: native.DefaultsConfig{Backend: tc.backend}, Aliases: map[string]native.Alias{"mix": {Playlist: "Label", PlaylistID: "PIN", Shortcut: tc.shortcut}}}
+		cfg := &native.Config{Defaults: native.DefaultsConfig{Backend: tc.backend}, Aliases: map[string]native.Alias{"mix": {Playlist: "Label", PlaylistID: " PIN ", Shortcut: tc.shortcut}}}
 		data := captureStdout(t, func() { cmdAliases(cfg, []string{"--json"}) })
 		var rows []struct{ Target, PlaylistID string }
 		if err := json.Unmarshal([]byte(data), &rows); err != nil || len(rows) != 1 || rows[0].Target != tc.target || rows[0].PlaylistID != tc.id {

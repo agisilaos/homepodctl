@@ -120,11 +120,12 @@ func printDevicesTable(w io.Writer, devs []music.AirPlayDevice, plain bool) erro
 }
 
 type aliasRow struct {
-	Name       string   `json:"name"`
-	Backend    string   `json:"backend"`
-	Rooms      []string `json:"rooms"`
-	Target     string   `json:"target"`
-	PlaylistID string   `json:"playlistId,omitempty"`
+	Name              string   `json:"name"`
+	Backend           string   `json:"backend"`
+	Rooms             []string `json:"rooms"`
+	Target            string   `json:"target"`
+	PlaylistID        string   `json:"playlistId,omitempty"`
+	invalidPlaylistID bool
 }
 
 func buildAliasRows(cfg *native.Config) []aliasRow {
@@ -145,12 +146,14 @@ func buildAliasRows(cfg *native.Config) []aliasRow {
 		if a.Shortcut != "" {
 			target = "shortcut:" + a.Shortcut
 		}
+		id, err := aliasPlaylistID(a, backend)
 		rows = append(rows, aliasRow{
-			Name:       name,
-			Backend:    backend,
-			Rooms:      append([]string(nil), rooms...),
-			Target:     target,
-			PlaylistID: aliasPlaylistID(a, backend),
+			Name:              name,
+			Backend:           backend,
+			Rooms:             append([]string(nil), rooms...),
+			Target:            target,
+			PlaylistID:        id,
+			invalidPlaylistID: err != nil,
 		})
 	}
 	return rows
@@ -165,7 +168,9 @@ func printAliasesTable(w io.Writer, rows []aliasRow, plain bool) error {
 	}
 	for _, row := range rows {
 		target := row.Target
-		if !plain && row.PlaylistID != "" {
+		if !plain && row.invalidPlaylistID {
+			target = "(invalid playlistId)"
+		} else if !plain && row.PlaylistID != "" {
 			target = row.PlaylistID
 		}
 		if _, err := fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", row.Name, row.Backend, strings.Join(row.Rooms, ","), target); err != nil {

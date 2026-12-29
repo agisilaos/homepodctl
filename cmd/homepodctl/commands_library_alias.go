@@ -119,11 +119,19 @@ func missingAliasConfig() (string, bool) {
 
 // A Shortcut bypasses playlist selection. Native mappings prefer an exact
 // name, while AirPlay gives a pinned ID priority over a search query.
-func aliasPlaylistID(a native.Alias, backend string) string {
+func aliasPlaylistID(a native.Alias, backend string) (string, error) {
 	if a.Shortcut != "" || (backend == "native" && a.Playlist != "") {
-		return ""
+		return "", nil
 	}
-	return a.PlaylistID
+	if backend == "airplay" && a.PlaylistID != "" {
+		id := strings.TrimSpace(a.PlaylistID)
+		if id == "" {
+			// A malformed pin must never turn into a search or a route change.
+			return "", fmt.Errorf("playlist persistent ID is required")
+		}
+		return id, nil
+	}
+	return a.PlaylistID, nil
 }
 
 func aliasDestination(a native.Alias, defaults native.DefaultsConfig) (string, []string) {
@@ -173,6 +181,10 @@ func cmdRun(ctx context.Context, cfg *native.Config, args []string) {
 		})
 		return
 	}
+	playlistID, err := aliasPlaylistID(a, backend)
+	if err != nil {
+		die(err)
+	}
 	switch backend {
 	case "airplay":
 		if len(rooms) == 0 {
@@ -184,7 +196,7 @@ func cmdRun(ctx context.Context, cfg *native.Config, args []string) {
 		}
 		out := actionResult{
 			DryRun: opts.DryRun, Backend: backend, Rooms: rooms,
-			Playlist: a.Playlist, PlaylistID: aliasPlaylistID(a, backend),
+			Playlist: a.Playlist, PlaylistID: playlistID,
 			Volume: volume, Shuffle: a.Shuffle,
 		}
 		if opts.DryRun {
@@ -242,7 +254,7 @@ func cmdRun(ctx context.Context, cfg *native.Config, args []string) {
 		}
 		out := actionResult{
 			DryRun: opts.DryRun, Backend: backend, Rooms: rooms,
-			Playlist: a.Playlist, PlaylistID: aliasPlaylistID(a, backend),
+			Playlist: a.Playlist, PlaylistID: playlistID,
 		}
 		if opts.DryRun {
 			if out.Playlist == "" {
