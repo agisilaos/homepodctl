@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -12,10 +13,24 @@ func TestGoldenHelpRun(t *testing.T) {
 }
 
 func TestHelpDocumentationSnapshots(t *testing.T) {
-	for _, command := range []string{"tui", "automation", "plan", "play", "setup", "devices", "status", "playlists"} {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	manifest, err := os.ReadFile(filepath.Join("..", "..", "scripts", "help-snapshots.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	topics := make(map[string]bool)
+	for _, line := range strings.Split(string(manifest), "\n") {
+		file, args, _ := strings.Cut(line, "\t")
+		command, topic := strings.CutPrefix(args, "help ")
+		if !topic || strings.HasPrefix(file, "#") {
+			continue
+		}
+		topics[command] = true
 		t.Run(command, func(t *testing.T) {
 			got := captureStdout(t, func() { cmdHelp([]string{command}) })
-			path := filepath.Join("..", "..", "docs", "help", command+".txt")
+			got = strings.ReplaceAll(got, home+"/", "~/")
+			path := filepath.Join("..", "..", "docs", "help", file)
 			want, err := os.ReadFile(path)
 			if err != nil {
 				t.Fatal(err)
@@ -24,6 +39,24 @@ func TestHelpDocumentationSnapshots(t *testing.T) {
 				t.Fatalf("help differs from %s; run: scripts/update-help.sh\ngot:\n%s", path, got)
 			}
 		})
+	}
+	commands := append(sortedKeys(commandFlagSpecs), sortedKeys(commandFlagAliases)...)
+	for _, command := range commands {
+		root, child, nested := strings.Cut(command, " ")
+		if root == "version" || root == "help" {
+			continue
+		}
+		if !topics[root] {
+			t.Errorf("missing help snapshot for %s", root)
+		}
+		if root == "plan" {
+			continue // Only "help plan" is supported.
+		}
+		for _, flag := range []string{"--help", "-h"} {
+			if !wantsOfflineHelp(root, []string{flag}) || (nested && !wantsOfflineHelp(root, []string{child, flag})) {
+				t.Errorf("missing offline help for %s %s", command, flag)
+			}
+		}
 	}
 }
 

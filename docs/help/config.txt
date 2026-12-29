@@ -1,0 +1,29 @@
+homepodctl config - inspect and update config values
+
+Usage:
+  homepodctl config validate [--json]
+  homepodctl config get <path> [--json]
+  homepodctl config set <path> <value...>
+
+Supported paths:
+  defaults.backend
+  defaults.shuffle
+  defaults.volume
+  defaults.rooms
+  defaults.playlistId
+  aliases.<name>.backend
+  aliases.<name>.rooms
+  aliases.<name>.playlist
+  aliases.<name>.playlistId
+  aliases.<name>.shuffle
+  aliases.<name>.volume
+  aliases.<name>.shortcut
+  native.playlists.<room>.<playlist>
+  native.volumeShortcuts.<room>.<0-100>
+
+Notes:
+  - get prints rooms separated by tabs. A missing native mapping returns an empty string.
+  - get --json returns path and value. The value can be text, a number, a boolean, a room list or null.
+  - set treats arguments after the path as data, including --help.
+  - defaults.playlistId is a Music.app persistent ID used by play when no target is supplied.
+  - Clear it with: homepodctl config set defaults.playlistId ""

@@ -556,7 +556,7 @@ homepodctl doctor
 homepodctl doctor --json
 ```
 
-Bash, Zsh, and Fish completions share command-specific flags, supported subcommands and `plan` targets, and known values such as rooms, playlists, presets, and backends. Canonical long options and explicit short aliases are suggested; legacy single-dash names remain accepted without being suggested.
+Bash, Zsh, and Fish completions share command-specific flags, supported subcommands and `plan` targets, and known values such as rooms, playlists, presets, schema names, and backends. Canonical long options and explicit short aliases are suggested; legacy single-dash names remain accepted without being suggested.
 
 Configuration values are captured when the script is generated, so regenerate or reinstall completions after updating the CLI or configuration. Pressing Tab does not launch `homepodctl` or call a backend.
 
@@ -742,13 +742,15 @@ rejected; use a regular config file. Run one config-writing process at a time.
 Atomic replacement does not promise power-loss durability or concurrent-writer
 coordination.
 
-### Offline playback help
+### Offline command help
 
 `homepodctl play --help` and `homepodctl help play` show the same focused
-guidance before loading configuration. This also applies to `volume`/`vol`,
-`run`, `native-run`, and `setup`, including `-h`. Help remains available when
-configuration is missing or malformed and does not invoke Music or Shortcuts.
-Option values such as `--playlist --help` and arguments after `--` remain data.
+guidance before loading configuration. Use `--help` or `-h` on a command or
+subcommand, including `out set`, `automation run`, and `config get`, to read
+the command's topic without invoking Music or Shortcuts. For the top-level
+`plan` command use `homepodctl help plan`. Option values such as
+`--playlist --help`, arguments after `--`, and values after the path in
+`config set` remain data.
 
 ### Output delivery failures
 

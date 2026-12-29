@@ -1,0 +1,16 @@
+homepodctl completion - generate shell completion scripts
+
+Usage:
+  homepodctl completion <bash|zsh|fish>
+  homepodctl completion install <bash|zsh|fish> [--path <file-or-dir>]
+
+Notes:
+  - Generation prints the script to stdout. Install creates parent directories and replaces the destination file.
+  - Regenerate and reload after updating homepodctl or changing config. Tab completion uses the saved values.
+  - --path treats an existing directory, a trailing slash or a new extensionless name as a directory,
+    except that the default filename itself can be used as a new file path.
+
+Default files:
+  bash  ~/.local/share/bash-completion/completions/homepodctl
+  zsh   ~/.zsh/completions/_homepodctl
+  fish  ~/.config/fish/completions/homepodctl.fish

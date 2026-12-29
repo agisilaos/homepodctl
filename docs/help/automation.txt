@@ -15,13 +15,15 @@ Flags:
       --name <string>  Override the generated routine name.
 
 Notes:
-  - validate checks the file without applying config defaults or checking live state.
+  - init and validate work without reading config.json. Validation checks the file without probing live state.
   - plan and run --dry-run compile the same offline recipe using file/config defaults.
   - Use --json to inspect resolved steps; human output shows a summary and step outcomes.
   - Set rooms for play in defaults.rooms. A room list on a play step fails validation.
   - Playlist searches, native playlist-ID lookups, current-output inference, and native mapping checks happen only when the relevant step executes.
   - A successful preview does not guarantee devices, playlists, permissions, or Shortcuts are available.
   - run executes sequentially, stops on the first failed step, and marks later steps skipped.
+  - A failed step points to its zero-based steps[index].error in JSON. skipped=true means the step never ran.
+  - Inspect saved JSON when available. Check for partial effects before retrying a failed routine.
   - Execution has a 15-minute limit. Each non-wait step has a 30-second timeout.
   - resolved fields remain the offline recipe even after execution-time lookups.
   - init prints YAML; init --json returns preset, name, and YAML content (it does not write a file).

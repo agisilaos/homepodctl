@@ -23,4 +23,11 @@ while IFS=$'\t' read -r file _ || [[ -n "${file:-}" ]]; do
   fi
 done < "${SNAPSHOT_LIST}"
 
+for snapshot in "${EXPECTED_DIR}"/*.txt; do
+  if [[ ! -f "${TMP_DIR}/${snapshot##*/}" ]]; then
+    echo "unlisted help snapshot: ${snapshot##*/}" >&2
+    exit 1
+  fi
+done
+
 echo "help snapshots are up to date"

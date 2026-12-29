@@ -1,0 +1,8 @@
+homepodctl pause - control the current Music.app session
+
+Usage:
+  homepodctl pause [--json] [--plain]
+
+Notes:
+  - This acts immediately on the current session. Room selection and --dry-run are unavailable.
+  - A successful action may lack a nowPlaying snapshot. Check homepodctl status before retrying after a timeout.

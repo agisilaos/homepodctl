@@ -73,7 +73,7 @@ func sortedKeys[V any](m map[string]V) []string {
 func newCompletionVocabulary(values completionValues) completionVocabulary {
 	v := completionVocabulary{groups: map[string][]string{
 		"aliases": values.aliases, "rooms": values.rooms, "playlists": values.playlists,
-		"presets": automationPresetNames(), "backends": {"airplay", "native"},
+		"presets": automationPresetNames(), "schemas": schemaNames(), "backends": {"airplay", "native"},
 		"shells": {"bash", "zsh", "fish"}, "booleans": {"true", "false"},
 	}}
 	paths := make(map[string]bool)
@@ -119,7 +119,7 @@ func newCompletionVocabulary(values completionValues) completionVocabulary {
 				v.addInlineGroup(option, "booleans")
 			}
 		}
-		if isLeaf && !strings.HasPrefix(name, "plan") {
+		if (isLeaf || hasOfflineHelp(name)) && !strings.HasPrefix(name, "plan") {
 			c.options = append(c.options, "--help", "-h")
 			c.terminal = []string{"--help", "-h"}
 		}
@@ -146,6 +146,8 @@ func newCompletionVocabulary(values completionValues) completionVocabulary {
 		switch leaf {
 		case "help":
 			c.positional, c.stop = "commands", true
+		case "schema":
+			c.positional = "schemas"
 		case "run":
 			c.positional = "aliases"
 		case "play":
@@ -174,6 +176,9 @@ func newCompletionVocabulary(values completionValues) completionVocabulary {
 }
 
 func (v completionVocabulary) addInlineGroup(option, group string) {
+	if _, exists := v.groups["inline:"+option]; exists {
+		return
+	}
 	candidates := make([]string, 0, len(v.groups[group]))
 	for _, value := range v.groups[group] {
 		candidates = append(candidates, option+"="+value)

@@ -4,4 +4,5 @@ Usage:
   homepodctl native-run --shortcut <name> [--json] [--dry-run]
 
 Notes:
-  - --dry-run validates arguments and prints the planned action only.
+  - --dry-run checks the supplied name without looking up or running the Shortcut.
+  - If execution fails or times out, check the Shortcut's effects before retrying. Earlier actions may have completed.

@@ -139,11 +139,27 @@ func readFlag(spec commandFlagSpec, args []string) (flagToken, error) {
 
 func hasOfflineHelp(command string) bool {
 	switch command {
-	case "devices", "status", "now", "playlists", "play", "volume", "vol", "run", "native-run", "setup":
+	case "devices", "status", "now", "playlists", "play", "volume", "vol", "run", "native-run", "setup",
+		"pause", "stop", "next", "prev", "doctor", "tui", "config-init", "completion", "aliases", "schema", "config", "automation", "out":
 		return true
 	default:
 		return false
 	}
+}
+
+func wantsOfflineHelp(command string, args []string) bool {
+	if !hasOfflineHelp(command) {
+		return false
+	}
+	leaf, tail := commandLeaf(command, args)
+	if _, known := commandFlagSpecs[leaf]; !known {
+		if _, alias := commandFlagAliases[leaf]; !alias {
+			// A group without a subcommand only accepts a leading help flag.
+			return leaf == command && len(args) > 0 && (args[0] == "--help" || args[0] == "-h")
+		}
+	}
+	_, _, help, err := parseCommandArgs(leaf, tail)
+	return err == nil && help
 }
 
 func parseArgs(command string, args []string) (parsedArgs, []string, error) {
@@ -152,8 +168,8 @@ func parseArgs(command string, args []string) (parsedArgs, []string, error) {
 		return out, positionals, err
 	}
 	if help {
-		if hasOfflineHelp(command) {
-			cmdHelp([]string{command})
+		if topic, _, _ := strings.Cut(command, " "); hasOfflineHelp(topic) {
+			cmdHelp([]string{topic})
 		} else {
 			usage()
 		}

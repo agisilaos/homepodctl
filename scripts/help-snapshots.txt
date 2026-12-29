@@ -3,6 +3,18 @@ root.txt	--help
 automation.txt	help automation
 plan.txt	help plan
 tui.txt	help tui
+aliases.txt	help aliases
+completion.txt	help completion
+config.txt	help config
+config-init.txt	help config-init
+doctor.txt	help doctor
+next.txt	help next
+now.txt	help now
+out.txt	help out
+pause.txt	help pause
+prev.txt	help prev
+schema.txt	help schema
+stop.txt	help stop
 
 play.txt	help play
 setup.txt	help setup

@@ -2,9 +2,7 @@ package main
 
 import (
 	"fmt"
-	"maps"
 	"os"
-	"slices"
 	"strings"
 )
 
@@ -17,7 +15,7 @@ type schemaIndex struct {
 	Schemas []string `json:"schemas"`
 }
 
-func schemaNames() []string { return slices.Sorted(maps.Keys(cliSchemas)) }
+func schemaNames() []string { return sortedKeys(cliSchemas) }
 
 func cmdSchema(args []string) {
 	flags, pos, err := parseArgs("schema", args)

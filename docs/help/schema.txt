@@ -1,0 +1,12 @@
+homepodctl schema - inspect machine-readable JSON contracts
+
+Usage:
+  homepodctl schema [<name>] [--json]
+
+Notes:
+  - Without a name, --json returns a sorted list under schemas.
+  - With a name, --json returns name and schema. Extract the schema field for a validator.
+
+Examples:
+  homepodctl schema
+  homepodctl schema action-result --json | jq '.schema'

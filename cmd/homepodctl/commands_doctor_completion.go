@@ -2,10 +2,8 @@ package main
 
 import (
 	"fmt"
-	"maps"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/agisilaos/homepodctl/internal/native"
@@ -193,17 +191,10 @@ func completionData(cfg *native.Config) completionValues {
 		}
 	}
 	return completionValues{
-		aliases:   sortedCandidates(aliasSet),
-		rooms:     sortedCandidates(roomSet),
-		playlists: sortedCandidates(playlistSet),
+		aliases:   sortedKeys(aliasSet),
+		rooms:     sortedKeys(roomSet),
+		playlists: sortedKeys(playlistSet),
 	}
-}
-
-func sortedCandidates(set map[string]bool) []string {
-	if len(set) == 0 {
-		return []string{}
-	}
-	return slices.Sorted(maps.Keys(set))
 }
 
 func validateCompletionCandidates(kind string, candidates []string) error {

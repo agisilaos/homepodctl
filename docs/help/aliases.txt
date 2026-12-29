@@ -1,0 +1,10 @@
+homepodctl aliases - list configured aliases
+
+Usage:
+  homepodctl aliases [--json] [--plain]
+
+Notes:
+  - Aliases inherit defaults for omitted backend and empty rooms. A direct Shortcut bypasses playlist selection.
+  - The table shows the effective playlist ID when pinned. --plain omits the header and keeps the configured label.
+  - In JSON, check playlistId alongside target. AirPlay prefers the ID and native prefers an exact playlist name.
+  - Inspect an alias without playing it with homepodctl run <alias> --dry-run --json.

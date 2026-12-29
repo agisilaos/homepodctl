@@ -1,0 +1,10 @@
+homepodctl doctor - run environment and config diagnostics
+
+Usage:
+  homepodctl doctor [--json] [--plain]
+
+Notes:
+  - Checks config and command availability and probes Music.app for up to five seconds. Config is unchanged.
+  - A missing shortcuts command or unreachable Music backend is a warning. A missing osascript command fails the check.
+  - Reports exit 0 for pass or warn and 1 for any fail. Read the report on stdout even on failure.
+  - --plain prints tab-separated checks. --json includes checkedAt and an optional tip on each check.

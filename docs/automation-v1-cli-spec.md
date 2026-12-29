@@ -31,7 +31,11 @@ homepodctl automation init --preset <morning|focus|winddown|party|reset> [--name
 
 ### `homepodctl automation run`
 
-Purpose: validate + resolve + execute an automation file.
+Validate, resolve and execute an automation file.
+
+Human output distinguishes failed steps from skipped ones. The first failed
+step points to its zero-based JSON error field. Check for partial effects
+before retrying a failed run.
 
 ```text
 Usage:
@@ -56,7 +60,7 @@ Usage:
 ### `homepodctl automation plan`
 
 Purpose: compile an offline recipe with file/config defaults (no backend calls).
-Use `--json` to inspect resolved step fields; human output distinguishes failed steps from skipped ones. The first failed step points to its zero-based JSON error field. Inspect the room before retrying a failed run.
+Use `--json` to inspect resolved step fields.
 
 ```text
 Usage:

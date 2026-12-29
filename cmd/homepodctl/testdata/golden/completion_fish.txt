@@ -49,11 +49,11 @@ function _homepodctl_scan
             set legacy 1
             set literal 0
         case 'automation'
-            set options
+            set options '--help' '-h'
             set value_flags
             set position_flags
             set boolean_flags
-            set terminal
+            set terminal '--help' '-h'
             set children 'init' 'plan' 'run' 'validate'
             set positional ''
             set start 0
@@ -140,11 +140,11 @@ function _homepodctl_scan
             set legacy 1
             set literal 0
         case 'config'
-            set options
+            set options '--help' '-h'
             set value_flags
             set position_flags
             set boolean_flags
-            set terminal
+            set terminal '--help' '-h'
             set children 'get' 'set' 'validate'
             set positional ''
             set start 0
@@ -283,11 +283,11 @@ function _homepodctl_scan
             set legacy 0
             set literal 0
         case 'out'
-            set options
+            set options '--help' '-h'
             set value_flags
             set position_flags
             set boolean_flags
-            set terminal
+            set terminal '--help' '-h'
             set children 'list' 'set'
             set positional ''
             set start 0
@@ -536,7 +536,7 @@ function _homepodctl_scan
             set boolean_flags '--json'
             set terminal '--help' '-h'
             set children
-            set positional ''
+            set positional 'schemas'
             set start 0
             set repeat 0
             set stop 0
@@ -805,12 +805,14 @@ complete -c homepodctl -n '_homepodctl_wants \'inline:--preset\'' -a '(_homepodc
 complete -c homepodctl -n '_homepodctl_wants \'inline:--shuffle\'' -a '(_homepodctl_candidates \'--shuffle=true\' \'--shuffle=false\' | string split0)'
 complete -c homepodctl -n '_homepodctl_wants \'inline:--strict\'' -a '(_homepodctl_candidates \'--strict=true\' \'--strict=false\' | string split0)'
 complete -c homepodctl -n '_homepodctl_wants \'options:aliases\'' -a '(_homepodctl_candidates \'--help	Show help\' \'--json	Output JSON\' \'--plain	Plain output\' \'-h	Show help\' | string split0)'
+complete -c homepodctl -n '_homepodctl_wants \'options:automation\'' -a '(_homepodctl_candidates \'--help	Show help\' \'-h	Show help\' | string split0)'
 complete -c homepodctl -n '_homepodctl_wants \'options:automation init\'' -a '(_homepodctl_candidates \'--help	Show help\' \'--json	Output JSON\' \'--name	Routine name\' \'--preset	Preset name\' \'-h	Show help\' | string split0)'
 complete -c homepodctl -n '_homepodctl_wants \'options:automation plan\'' -a '(_homepodctl_candidates \'--file	Input file\' \'--help	Show help\' \'--json	Output JSON\' \'-f	Input file\' \'-h	Show help\' | string split0)'
 complete -c homepodctl -n '_homepodctl_wants \'options:automation run\'' -a '(_homepodctl_candidates \'--dry-run	Preview without side effects\' \'--file	Input file\' \'--help	Show help\' \'--json	Output JSON\' \'--no-input	Non-interactive mode\' \'-f	Input file\' \'-h	Show help\' | string split0)'
 complete -c homepodctl -n '_homepodctl_wants \'options:automation validate\'' -a '(_homepodctl_candidates \'--file	Input file\' \'--help	Show help\' \'--json	Output JSON\' \'-f	Input file\' \'-h	Show help\' | string split0)'
 complete -c homepodctl -n '_homepodctl_wants \'options:completion\'' -a '(_homepodctl_candidates \'--help	Show help\' \'-h	Show help\' | string split0)'
 complete -c homepodctl -n '_homepodctl_wants \'options:completion install\'' -a '(_homepodctl_candidates \'--help	Show help\' \'--path	Completion installation path\' \'-h	Show help\' | string split0)'
+complete -c homepodctl -n '_homepodctl_wants \'options:config\'' -a '(_homepodctl_candidates \'--help	Show help\' \'-h	Show help\' | string split0)'
 complete -c homepodctl -n '_homepodctl_wants \'options:config get\'' -a '(_homepodctl_candidates \'--help	Show help\' \'--json	Output JSON\' \'-h	Show help\' | string split0)'
 complete -c homepodctl -n '_homepodctl_wants \'options:config set\'' -a '(_homepodctl_candidates \'--help	Show help\' \'-h	Show help\' | string split0)'
 complete -c homepodctl -n '_homepodctl_wants \'options:config validate\'' -a '(_homepodctl_candidates \'--help	Show help\' \'--json	Output JSON\' \'-h	Show help\' | string split0)'
@@ -821,6 +823,7 @@ complete -c homepodctl -n '_homepodctl_wants \'options:help\'' -a '(_homepodctl_
 complete -c homepodctl -n '_homepodctl_wants \'options:native-run\'' -a '(_homepodctl_candidates \'--dry-run	Preview without side effects\' \'--help	Show help\' \'--json	Output JSON\' \'--shortcut	Shortcut name\' \'-h	Show help\' | string split0)'
 complete -c homepodctl -n '_homepodctl_wants \'options:next\'' -a '(_homepodctl_candidates \'--help	Show help\' \'--json	Output JSON\' \'--plain	Plain output\' \'-h	Show help\' | string split0)'
 complete -c homepodctl -n '_homepodctl_wants \'options:now\'' -a '(_homepodctl_candidates \'--help	Show help\' \'--json	Output JSON\' \'--plain	Plain output\' \'--watch	Poll interval\' \'-h	Show help\' | string split0)'
+complete -c homepodctl -n '_homepodctl_wants \'options:out\'' -a '(_homepodctl_candidates \'--help	Show help\' \'-h	Show help\' | string split0)'
 complete -c homepodctl -n '_homepodctl_wants \'options:out list\'' -a '(_homepodctl_candidates \'--help	Show help\' \'--include-network	Include network address\' \'--json	Output JSON\' \'--plain	Plain output\' \'-h	Show help\' | string split0)'
 complete -c homepodctl -n '_homepodctl_wants \'options:out set\'' -a '(_homepodctl_candidates \'--backend	Playback backend\' \'--dry-run	Preview without side effects\' \'--help	Show help\' \'--json	Output JSON\' \'--plain	Plain output\' \'--room	Room name\' \'-h	Show help\' | string split0)'
 complete -c homepodctl -n '_homepodctl_wants \'options:pause\'' -a '(_homepodctl_candidates \'--help	Show help\' \'--json	Output JSON\' \'--plain	Plain output\' \'-h	Show help\' | string split0)'
@@ -848,4 +851,5 @@ complete -c homepodctl -n '_homepodctl_wants \'options:version\'' -a '(_homepodc
 complete -c homepodctl -n '_homepodctl_wants \'options:vol\'' -a '(_homepodctl_candidates \'--backend	Playback backend\' \'--dry-run	Preview without side effects\' \'--help	Show help\' \'--json	Output JSON\' \'--plain	Plain output\' \'--room	Room name\' \'--value	Volume 0-100\' \'--volume	Volume 0-100\' \'-h	Show help\' | string split0)'
 complete -c homepodctl -n '_homepodctl_wants \'options:volume\'' -a '(_homepodctl_candidates \'--backend	Playback backend\' \'--dry-run	Preview without side effects\' \'--help	Show help\' \'--json	Output JSON\' \'--plain	Plain output\' \'--room	Room name\' \'--value	Volume 0-100\' \'--volume	Volume 0-100\' \'-h	Show help\' | string split0)'
 complete -c homepodctl -n '_homepodctl_wants \'presets\'' -a '(_homepodctl_candidates \'morning\' \'focus\' \'winddown\' \'party\' \'reset\' | string split0)'
+complete -c homepodctl -n '_homepodctl_wants \'schemas\'' -a '(_homepodctl_candidates \'action-result\' \'aliases\' \'automation-init\' \'automation-result\' \'config-validation\' \'config-value\' \'devices\' \'doctor-report\' \'error-response\' \'plan-response\' \'playlists\' \'setup-result\' \'status-result\' | string split0)'
 complete -c homepodctl -n '_homepodctl_wants \'shells\'' -a '(_homepodctl_candidates \'bash\' \'zsh\' \'fish\' | string split0)'

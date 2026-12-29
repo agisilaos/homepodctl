@@ -1,0 +1,16 @@
+homepodctl out - list/set Music.app AirPlay outputs
+
+Usage:
+  homepodctl out list [--json] [--plain] [--include-network]
+  homepodctl out set [--room <name> ...] [<room> ...] [--backend airplay] [--json] [--plain] [--dry-run]
+
+Notes:
+  - Room names must match the AirPlay device names shown by: homepodctl devices
+  - out set changes Music.app’s current outputs; it does not modify config.json.
+  - Repeat --room to select multiple outputs. These flags override positional rooms.
+  - With no explicit rooms, out set uses defaults.rooms and fails if that list is empty.
+
+Examples:
+  homepodctl out list
+  homepodctl out set --room "Bedroom"
+  homepodctl out set --room "Bedroom" --room "Living Room"

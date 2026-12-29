@@ -183,7 +183,8 @@ Usage:
 Notes:
   - Room names must match the AirPlay device names shown by: homepodctl devices
   - out set changes Music.app’s current outputs; it does not modify config.json.
-  - Prefer repeatable --room flags; positional rooms are kept for compatibility.
+  - Repeat --room to select multiple outputs. These flags override positional rooms.
+  - With no explicit rooms, out set uses defaults.rooms and fails if that list is empty.
 
 Examples:
   homepodctl out list
@@ -198,6 +199,8 @@ Usage:
   homepodctl vol <0-100> [<room> ...] [--backend airplay|native] [--json] [--plain] [--dry-run]
 
 Notes:
+  - The last --value <0-100> wins over any --volume <0-100>. Otherwise the last --volume wins.
+  - With either flag, all positional arguments are rooms. Repeat --room <name> to override positional rooms.
   - If no rooms are provided, homepodctl uses defaults.rooms; if empty it uses Music.app’s currently selected outputs (airplay).
   - Native volume requires a nonblank room name from arguments or defaults.rooms, even in previews.
   - Previews and JSON results include the requested volume, including 0. Native previews do not check Shortcut mappings.
@@ -205,7 +208,30 @@ Notes:
 Examples:
   homepodctl volume 35
   homepodctl volume 35 "Living Room"
+  homepodctl vol --value 0 --room "Living Room" --dry-run
 `)
+	case "aliases":
+		fmt.Fprint(checkedOutput{os.Stdout}, `homepodctl aliases - list configured aliases
+
+Usage:
+  homepodctl aliases [--json] [--plain]
+
+Notes:
+  - Aliases inherit defaults for omitted backend and empty rooms. A direct Shortcut bypasses playlist selection.
+  - The table shows the effective playlist ID when pinned. --plain omits the header and keeps the configured label.
+  - In JSON, check playlistId alongside target. AirPlay prefers the ID and native prefers an exact playlist name.
+  - Inspect an alias without playing it with homepodctl run <alias> --dry-run --json.
+`)
+	case "pause", "stop", "next", "prev":
+		fmt.Fprintf(checkedOutput{os.Stdout}, `homepodctl %[1]s - control the current Music.app session
+
+Usage:
+  homepodctl %[1]s [--json] [--plain]
+
+Notes:
+  - This acts immediately on the current session. Room selection and --dry-run are unavailable.
+  - A successful action may lack a nowPlaying snapshot. Check homepodctl status before retrying after a timeout.
+`, args[0])
 	case "run":
 		fmt.Fprint(checkedOutput{os.Stdout}, `homepodctl run - execute a configured alias
 
@@ -214,6 +240,8 @@ Usage:
 
 Notes:
   - Aliases come from config.json (see homepodctl aliases).
+  - A direct Shortcut takes priority. AirPlay prefers playlistId over a search and can apply routing and settings alone.
+  - Native requires rooms and an exact playlist name or ID. An ID-only alias looks up its name during execution.
   - --dry-run resolves backend/rooms/targets without executing backend calls.
   - AirPlay previews include alias volume (falling back to defaults.volume) and explicitly configured alias shuffle; unset shuffle is unchanged.
   - Native playlist aliases and direct Shortcuts omit volume/shuffle because they do not apply those settings.
@@ -225,13 +253,20 @@ Usage:
   homepodctl native-run --shortcut <name> [--json] [--dry-run]
 
 Notes:
-  - --dry-run validates arguments and prints the planned action only.
+  - --dry-run checks the supplied name without looking up or running the Shortcut.
+  - If execution fails or times out, check the Shortcut's effects before retrying. Earlier actions may have completed.
 `)
 	case "doctor":
 		fmt.Fprint(checkedOutput{os.Stdout}, `homepodctl doctor - run environment and config diagnostics
 
 Usage:
   homepodctl doctor [--json] [--plain]
+
+Notes:
+  - Checks config and command availability and probes Music.app for up to five seconds. Config is unchanged.
+  - A missing shortcuts command or unreachable Music backend is a warning. A missing osascript command fails the check.
+  - Reports exit 0 for pass or warn and 1 for any fail. Read the report on stdout even on failure.
+  - --plain prints tab-separated checks. --json includes checkedAt and an optional tip on each check.
 `)
 	case "tui":
 		fmt.Fprint(checkedOutput{os.Stdout}, `homepodctl tui - interactive Music/AirPlay dashboard (Preview)
@@ -314,16 +349,30 @@ Results:
 Usage:
   homepodctl completion <bash|zsh|fish>
   homepodctl completion install <bash|zsh|fish> [--path <file-or-dir>]
+
+Notes:
+  - Generation prints the script to stdout. Install creates parent directories and replaces the destination file.
+  - Regenerate and reload after updating homepodctl or changing config. Tab completion uses the saved values.
+  - --path treats an existing directory, a trailing slash or a new extensionless name as a directory,
+    except that the default filename itself can be used as a new file path.
+
+Default files:
+  bash  ~/.local/share/bash-completion/completions/homepodctl
+  zsh   ~/.zsh/completions/_homepodctl
+  fish  ~/.config/fish/completions/homepodctl.fish
 `)
 	case "config-init":
-		path, _ := native.ConfigPath()
+		path, err := native.ConfigPath()
+		if err != nil {
+			path = "(config directory unavailable, check HOME)"
+		}
 		fmt.Fprintf(checkedOutput{os.Stdout}, `homepodctl config-init - create a starter config file
 
 Writes a starter config to:
   %s
 
 Notes:
-  - If the file already exists, this command is a no-op.
+  - An existing file is reported as unchanged. A directory at the file path is an error.
   - New config uses AirPlay with empty rooms, no default playlist or volume, and empty aliases/Shortcut mappings.
   - This does not repair invalid config. Repair the file, or move it aside as a backup before creating a new starter config.
   - Run homepodctl setup --choose to save discovered rooms and a playlist, or setup --room <name> --playlist-id <id> --no-input.
@@ -346,13 +395,15 @@ Flags:
       --name <string>  Override the generated routine name.
 
 Notes:
-  - validate checks the file without applying config defaults or checking live state.
+  - init and validate work without reading config.json. Validation checks the file without probing live state.
   - plan and run --dry-run compile the same offline recipe using file/config defaults.
   - Use --json to inspect resolved steps; human output shows a summary and step outcomes.
   - Set rooms for play in defaults.rooms. A room list on a play step fails validation.
   - Playlist searches, native playlist-ID lookups, current-output inference, and native mapping checks happen only when the relevant step executes.
   - A successful preview does not guarantee devices, playlists, permissions, or Shortcuts are available.
   - run executes sequentially, stops on the first failed step, and marks later steps skipped.
+  - A failed step points to its zero-based steps[index].error in JSON. skipped=true means the step never ran.
+  - Inspect saved JSON when available. Check for partial effects before retrying a failed routine.
   - Execution has a 15-minute limit. Each non-wait step has a 30-second timeout.
   - resolved fields remain the offline recipe even after execution-time lookups.
   - init prints YAML; init --json returns preset, name, and YAML content (it does not write a file).
@@ -386,9 +437,13 @@ Notes:
 Usage:
   homepodctl schema [<name>] [--json]
 
+Notes:
+  - Without a name, --json returns a sorted list under schemas.
+  - With a name, --json returns name and schema. Extract the schema field for a validator.
+
 Examples:
   homepodctl schema
-  homepodctl schema action-result --json
+  homepodctl schema action-result --json | jq '.schema'
 `)
 	case "config":
 		fmt.Fprint(checkedOutput{os.Stdout}, `homepodctl config - inspect and update config values
@@ -415,6 +470,9 @@ Supported paths:
   native.volumeShortcuts.<room>.<0-100>
 
 Notes:
+  - get prints rooms separated by tabs. A missing native mapping returns an empty string.
+  - get --json returns path and value. The value can be text, a number, a boolean, a room list or null.
+  - set treats arguments after the path as data, including --help.
   - defaults.playlistId is a Music.app persistent ID used by play when no target is supplied.
   - Clear it with: homepodctl config set defaults.playlistId ""
 `)

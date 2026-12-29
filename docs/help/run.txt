@@ -5,6 +5,8 @@ Usage:
 
 Notes:
   - Aliases come from config.json (see homepodctl aliases).
+  - A direct Shortcut takes priority. AirPlay prefers playlistId over a search and can apply routing and settings alone.
+  - Native requires rooms and an exact playlist name or ID. An ID-only alias looks up its name during execution.
   - --dry-run resolves backend/rooms/targets without executing backend calls.
   - AirPlay previews include alias volume (falling back to defaults.volume) and explicitly configured alias shuffle; unset shuffle is unchanged.
   - Native playlist aliases and direct Shortcuts omit volume/shuffle because they do not apply those settings.

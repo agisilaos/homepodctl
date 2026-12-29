@@ -1,0 +1,10 @@
+homepodctl config-init - create a starter config file
+
+Writes a starter config to:
+  ~/Library/Application Support/homepodctl/config.json
+
+Notes:
+  - An existing file is reported as unchanged. A directory at the file path is an error.
+  - New config uses AirPlay with empty rooms, no default playlist or volume, and empty aliases/Shortcut mappings.
+  - This does not repair invalid config. Repair the file, or move it aside as a backup before creating a new starter config.
+  - Run homepodctl setup --choose to save discovered rooms and a playlist, or setup --room <name> --playlist-id <id> --no-input.

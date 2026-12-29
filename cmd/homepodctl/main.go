@@ -163,12 +163,9 @@ func main() {
 	}
 
 	// Use the execution parser so flag-looking values and literal tails stay data.
-	if hasOfflineHelp(cmd) {
-		_, _, help, parseErr := parseCommandArgs(cmd, args)
-		if parseErr == nil && help {
-			cmdHelp([]string{cmd})
-			return
-		}
+	if wantsOfflineHelp(cmd, args) {
+		cmdHelp([]string{cmd})
+		return
 	}
 
 	ctx, cancel := commandContext(context.Background(), cmd)

@@ -5,6 +5,8 @@ Usage:
   homepodctl vol <0-100> [<room> ...] [--backend airplay|native] [--json] [--plain] [--dry-run]
 
 Notes:
+  - The last --value <0-100> wins over any --volume <0-100>. Otherwise the last --volume wins.
+  - With either flag, all positional arguments are rooms. Repeat --room <name> to override positional rooms.
   - If no rooms are provided, homepodctl uses defaults.rooms; if empty it uses Music.app’s currently selected outputs (airplay).
   - Native volume requires a nonblank room name from arguments or defaults.rooms, even in previews.
   - Previews and JSON results include the requested volume, including 0. Native previews do not check Shortcut mappings.
@@ -12,3 +14,4 @@ Notes:
 Examples:
   homepodctl volume 35
   homepodctl volume 35 "Living Room"
+  homepodctl vol --value 0 --room "Living Room" --dry-run
