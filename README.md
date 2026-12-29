@@ -224,7 +224,7 @@ With multiple matches, `play --choose` requires a terminal on stdin. The menu
 goes to stderr. If writing the menu fails, the command stops before reading
 a choice. For scripts, pass `--playlist-id` to select a specific playlist.
 
-Both `play` and `playlists --query` ignore case and trim the query.
+AirPlay `play` and `playlists --query` both ignore case and trim the query.
 `playlists --query` looks for a continuous substring in the original spacing.
 AirPlay search also collapses whitespace and ignores emoji presentation
 selectors, zero-width joiners and word joiners. It ranks exact names first,
@@ -234,7 +234,8 @@ Earlier substrings win up to a starting offset of 50 UTF-8 bytes. Ties favor
 shorter normalized names in Unicode code points, then the original name
 lowercased, then Music library order. If a match surprises you, check
 `homepodctl playlists --limit 0 --plain` for the title and ID. A dry run skips
-the search. Native playback uses the configured Shortcut mapping for the name.
+the search. Native playback requires an exact match for the configured playlist key,
+including case. A key named `Mix` will not match `mix`.
 
 See status (playback + outputs/route + backend connectivity/auth).
 Use `homepodctl status --help` for output fields and watch behavior:
