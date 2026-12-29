@@ -242,6 +242,38 @@ func TestInitConfigLeavesExistingConfigUntouched(t *testing.T) {
 	}
 }
 
+func TestEnsureConfigRejectsSymlinks(t *testing.T) {
+	for _, kind := range []string{"existing", "dangling"} {
+		t.Run(kind, func(t *testing.T) {
+			path := isolatedConfigPath(t)
+			if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+				t.Fatal(err)
+			}
+			target := filepath.Join(t.TempDir(), "target")
+			if kind == "existing" {
+				if err := os.WriteFile(target, []byte("original"), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := os.Symlink(target, path); err != nil {
+				t.Fatal(err)
+			}
+			_, created, err := EnsureConfig()
+			var cfgErr *ConfigError
+			if created || !errors.As(err, &cfgErr) || cfgErr.Path != path || cfgErr.Op != "inspect" {
+				t.Fatalf("created=%t, want inspection error, got %v", created, err)
+			}
+			if dest, err := os.Readlink(path); err != nil || dest != target {
+				t.Fatalf("link changed: %q, %v", dest, err)
+			}
+			data, err := os.ReadFile(target)
+			if kind == "dangling" && !os.IsNotExist(err) || kind == "existing" && (err != nil || string(data) != "original") {
+				t.Fatalf("target changed: %q, %v", data, err)
+			}
+		})
+	}
+}
+
 func TestInitConfigInvalidPaths(t *testing.T) {
 	for _, kind := range []string{"directory", "non-directory parent"} {
 		t.Run(kind, func(t *testing.T) {

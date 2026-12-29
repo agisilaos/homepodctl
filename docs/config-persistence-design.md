@@ -13,7 +13,7 @@ edits, and validation stay with callers; saving does not normalize values.
   is a separate change.
 - `InitConfig` delegates to `EnsureConfig`, which also reports whether it
   created a file. Existing regular files remain untouched even when the JSON
-  is invalid. Directories, other nonregular paths and inspection failures
+  is invalid. Symlinks, directories, other nonregular paths and inspection failures
   other than a missing file return a `ConfigError` before writing.
 - Nil input returns an encode `ConfigError` before filesystem changes,
   preventing accidental replacement of a config with JSON `null`.
@@ -27,5 +27,6 @@ An error-only result matches the former setup helper. Callers can use
 return contract. A repository interface or storage abstraction would add
 indirection for a single local file.
 
-Direct writes retain their existing interruption and concurrency risks.
-Atomic replacement would require a separate justification.
+The writer syncs and closes a temporary file in the same directory before
+renaming it over the destination. This preserves the prior file if staging
+fails. Concurrent writers still need external coordination.

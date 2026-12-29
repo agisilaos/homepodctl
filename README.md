@@ -412,8 +412,9 @@ This writes `config.json` under your macOS user config dir (typically
 AirPlay backend, empty default rooms, no default playlist or volume, and empty
 alias and native Shortcut mappings. Setup uses the same initial configuration.
 
-`config-init` reports whether it created the file or left an existing config unchanged. A directory at the config path is an error. New config files are created with
-`0600` permissions; updates preserve existing file permissions. Config persistence
+`config-init` reports whether it created the file or left an existing regular
+file unchanged. A symlink, directory or other nonregular target is an error.
+New config files use `0600` permissions. Updates preserve existing permissions. Config persistence
 failures from `config-init`, `setup`, and `config set` use exit code `3`
 (`CONFIG_ERROR` in JSON error output).
 
@@ -708,7 +709,8 @@ A numeric room name cannot replace a negative level.
 
 ### Checking AirPlay playback
 
-For direct AirPlay `play`, exit 0 and JSON `ok=true` mean Music accepted the
+For direct AirPlay `play` without `--dry-run`, exit 0 and JSON `ok=true`
+mean Music accepted the request. A successful preview sends no playback
 request. Check `confirmation` in `play --json` to see what Music reported.
 
 - `confirmed` means Music reported playing the requested playlist ID. If rooms

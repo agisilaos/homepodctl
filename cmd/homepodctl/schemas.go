@@ -101,7 +101,7 @@ func outputSchemas() map[string]shape {
 			"name": text, "version": text, "mode": text, "ok": boolean, "startedAt": text, "endedAt": text, "durationMs": integer, "steps": arraySchema(step),
 		}),
 		"action-result": objectSchema("ok action", shape{
-			"ok":     shape{"type": "boolean", "description": "For direct AirPlay play, success means Music accepted the request."},
+			"ok":     shape{"type": "boolean", "description": "When dryRun is true, success means the preview completed without requesting playback. Otherwise, for direct AirPlay play, success means Music accepted the request."},
 			"action": text, "dryRun": boolean, "backend": text, "rooms": names, "playlist": text, "playlistId": text, "shortcut": text,
 			"volume": shape{"type": "integer", "minimum": 0, "maximum": 100}, "shuffle": boolean, "nowPlaying": nowPlaying,
 			"confirmation": shape{

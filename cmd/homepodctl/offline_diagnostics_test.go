@@ -64,6 +64,21 @@ func TestOutputDiscoveryWithMalformedConfig(t *testing.T) {
 	}
 }
 
+func TestDanglingConfigLinkIsNotMissing(t *testing.T) {
+	cli := newCLIHarness(t)
+	path := filepath.Join(cli.home, "Library", "Application Support", "homepodctl", "config.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(cli.home, "missing"), path); err != nil {
+		t.Fatal(err)
+	}
+	got := cli.run(t, "aliases")
+	if got.ExitCode != 0 || strings.Contains(got.Stdout, "config-init") {
+		t.Fatalf("config-init cannot write through a symlink: %+v", got)
+	}
+}
+
 func TestConfigInitReportsExistingFile(t *testing.T) {
 	cli, path := brokenConfigCLI(t)
 	got := cli.run(t, "config-init")

@@ -121,7 +121,7 @@
         "type": "object"
       },
       "ok": {
-        "description": "For direct AirPlay play, success means Music accepted the request.",
+        "description": "When dryRun is true, success means the preview completed without requesting playback. Otherwise, for direct AirPlay play, success means Music accepted the request.",
         "type": "boolean"
       },
       "playlist": {

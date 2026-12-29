@@ -153,7 +153,8 @@ Notes:
   - An explicit query, --playlist, or --playlist-id overrides the default; supply only one form. Blank targets are usage errors.
   - AirPlay searches Music.app user playlists; native uses an exact configured name (or looks up a name by ID).
   - If --room is omitted, homepodctl uses defaults.rooms from config.json; if that is empty it falls back to Music.app’s currently selected AirPlay outputs (airplay backend).
-  - For direct AirPlay play, exit 0 means Music accepted the request. Check JSON confirmation (confirmed or unconfirmed).
+  - For direct AirPlay play without --dry-run, exit 0 means Music accepted the request.
+  - Check JSON confirmation (confirmed or unconfirmed). A successful preview sends no playback request.
   - Confirmation checks playback, playlist ID and any resolved rooms. Check status and listen before retrying.
   - AirPlay --choose prompts only for multiple matches and requires interactive stdin without --no-input; direct IDs bypass selection.
   - --volume must be 0-100. AirPlay requires resolved rooms for explicit volume; a default volume without rooms is skipped.
@@ -372,7 +373,7 @@ Writes a starter config to:
   %s
 
 Notes:
-  - An existing file is reported as unchanged. A directory at the file path is an error.
+  - Existing regular files remain unchanged. A symlink, directory or other nonregular target is an error.
   - New config uses AirPlay with empty rooms, no default playlist or volume, and empty aliases/Shortcut mappings.
   - This does not repair invalid config. Repair the file, or move it aside as a backup before creating a new starter config.
   - Run homepodctl setup --choose to save discovered rooms and a playlist, or setup --room <name> --playlist-id <id> --no-input.

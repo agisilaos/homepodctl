@@ -146,7 +146,7 @@ func EnsureConfig() (string, bool, error) {
 	if err != nil {
 		return "", false, &ConfigError{Op: "resolve", Err: err}
 	}
-	info, err := os.Stat(path)
+	info, err := os.Lstat(path)
 	if err == nil {
 		if !info.Mode().IsRegular() {
 			return "", false, &ConfigError{Op: "inspect", Path: path, Err: errors.New("expected a regular file")}

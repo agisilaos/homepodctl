@@ -113,7 +113,7 @@ func missingAliasConfig() (string, bool) {
 	if err != nil || path == "" {
 		return "", false
 	}
-	_, err = os.Stat(path)
+	_, err = os.Lstat(path)
 	return path, os.IsNotExist(err)
 }
 
