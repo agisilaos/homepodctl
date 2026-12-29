@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"reflect"
 	"strings"
 	"testing"
@@ -11,36 +12,113 @@ import (
 	"github.com/agisilaos/homepodctl/internal/native"
 )
 
-func TestValidateConfigValues_FindsMultipleIssues(t *testing.T) {
-	t.Parallel()
-
-	v := 120
+func TestConfigValidationOrder(t *testing.T) {
 	cfg := &native.Config{
-		Defaults: native.DefaultsConfig{
-			Backend: "bad",
-			Rooms:   []string{"", "Bedroom"},
-			Volume:  &v,
-		},
-		Aliases: map[string]native.Alias{
-			"night": {
-				Backend: "unknown",
-				Rooms:   []string{""},
-				Volume:  &v,
-			},
-		},
-		Native: native.NativeConfig{
-			Playlists: map[string]map[string]string{
-				"": {"Focus": "x"},
-			},
-			VolumeShortcuts: map[string]map[string]string{
-				"Bedroom": {"999": ""},
-			},
-		},
+		Defaults: native.DefaultsConfig{Backend: "bad", Volume: intPtr(120), Rooms: []string{"A", " "}},
+		Aliases:  map[string]native.Alias{" ": {}, "z": {Rooms: []string{""}}, "a": {Backend: "bad", Volume: intPtr(-1)}},
+		Native:   native.NativeConfig{Playlists: map[string]map[string]string{"": {}, "Room": {"Z": "", " ": "x", "A": ""}}, VolumeShortcuts: map[string]map[string]string{"": {}, "Room": {"200": "", "-1": "x"}}},
 	}
+	want := []string{
+		"defaults.backend must be airplay|native, got \"bad\"",
+		"defaults.volume must be 0..100, got 120",
+		"defaults.rooms[1] must be non-empty",
+		"aliases key must be non-empty",
+		"aliases.a.backend must be airplay|native, got \"bad\"",
+		"aliases.a.volume must be 0..100, got -1",
+		"aliases.z.rooms[0] must be non-empty",
+		"native.playlists room key must be non-empty",
+		"native.playlists.Room playlist key must be non-empty",
+		"native.playlists.Room.A shortcut must be non-empty",
+		"native.playlists.Room.Z shortcut must be non-empty",
+		"native.volumeShortcuts room key must be non-empty",
+		"native.volumeShortcuts.Room.-1 key must be 0..100",
+		"native.volumeShortcuts.Room.200 key must be 0..100",
+		"native.volumeShortcuts.Room.200 shortcut must be non-empty",
+	}
+	for range 10 {
+		if got := validateConfigValues(cfg); !reflect.DeepEqual(got, want) {
+			t.Fatalf("validation issues in order:\n%s", strings.Join(got, "\n"))
+		}
+	}
+}
 
-	issues := validateConfigValues(cfg)
-	if len(issues) < 5 {
-		t.Fatalf("issues=%v", issues)
+func TestRejectedConfigEditsPreserveState(t *testing.T) {
+	for _, tc := range []struct {
+		key    string
+		values []string
+	}{
+		{"aliases.a.unknown", []string{"x"}}, {"aliases.a.backend", []string{" "}}, {"aliases.a.playlist", []string{"a", "b"}}, {"aliases.a.playlistId", nil}, {"aliases.a.shortcut", nil},
+		{"aliases.a.rooms", []string{"New", " "}}, {"aliases.a.shuffle", []string{"maybe"}}, {"aliases.a.volume", []string{"101"}},
+		{"defaults.volume", []string{"NULL"}}, {"defaults.rooms", []string{"New", " "}}, {"defaults.shuffle", []string{"invalid"}}, {"defaults.backend", []string{""}},
+	} {
+		t.Run(tc.key, func(t *testing.T) {
+			for _, populated := range []bool{false, true} {
+				cfg := &native.Config{Defaults: native.DefaultsConfig{Rooms: []string{"Old"}, Volume: intPtr(19), Backend: "native", Shuffle: true}}
+				if populated {
+					cfg.Aliases = map[string]native.Alias{"a": {Playlist: "Focus", Volume: intPtr(25), Rooms: []string{"Study"}}}
+				}
+				before, err := json.Marshal(cfg)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := setConfigPathValue(cfg, tc.key, tc.values); err == nil || classifyExitCode(err) != exitUsage {
+					t.Fatalf("bad edit returned %v", err)
+				}
+				after, err := json.Marshal(cfg)
+				if err != nil || string(before) != string(after) {
+					t.Fatalf("rejected edit changed config: %s -> %s (%v)", before, after, err)
+				}
+			}
+		})
+	}
+}
+
+func TestConfigEditsPreserveSiblingMappings(t *testing.T) {
+	cfg := &native.Config{}
+	for _, group := range []string{"playlists", "volumeShortcuts"} {
+		for _, key := range []string{"A.10", "B.10", "A.20"} {
+			if err := setConfigPathValue(cfg, "native."+group+"."+key, []string{group + key}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	for _, group := range []string{"playlists", "volumeShortcuts"} {
+		for _, key := range []string{"A.10", "B.10", "A.20"} {
+			if got, err := getConfigPathValue(cfg, "native."+group+"."+key); err != nil || got != group+key {
+				t.Errorf("%s %s: %v, %v", group, key, got, err)
+			}
+		}
+	}
+}
+
+func TestConfigAliasRoundTripAndRoomOwnership(t *testing.T) {
+	cfg := &native.Config{}
+	for _, tc := range []struct {
+		key    string
+		values []string
+		want   any
+	}{
+		{"aliases.a.playlist", []string{" Focus "}, "Focus"},
+		{"aliases.a.shortcut", []string{" My Shortcut "}, "My Shortcut"},
+		{"aliases.a.shuffle", []string{"off"}, false},
+		{"aliases.a.volume", []string{"0"}, 0},
+		{"aliases.a.rooms", []string{" A ", "B"}, []string{"A", "B"}},
+		{"defaults.rooms", []string{" X ", "Y"}, []string{"X", "Y"}},
+	} {
+		if err := setConfigPathValue(cfg, tc.key, tc.values); err != nil {
+			t.Fatal(err)
+		}
+		got, err := getConfigPathValue(cfg, tc.key)
+		if err != nil || !reflect.DeepEqual(got, tc.want) {
+			t.Fatalf("%s: %v %v", tc.key, got, err)
+		}
+		if rooms, ok := got.([]string); ok {
+			rooms[0] = "changed"
+			again, err := getConfigPathValue(cfg, tc.key)
+			if err != nil || !reflect.DeepEqual(again, tc.want) {
+				t.Fatalf("aliased %s: %v %v", tc.key, again, err)
+			}
+		}
 	}
 }
 

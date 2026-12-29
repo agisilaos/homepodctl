@@ -566,7 +566,8 @@ source ~/.local/share/bash-completion/completions/homepodctl
 # file is auto-loaded from ~/.config/fish/completions/homepodctl.fish
 ```
 
-Inspect and update config values:
+See the [config path reference](docs/config-paths.md) for aliases, native mappings,
+reset values and the order of validation errors.
 
 ```sh
 homepodctl config validate --json
@@ -624,7 +625,7 @@ See the [automation exit and output contract](docs/automation-v1-cli-spec.md#exi
 - `homepodctl volume <0-100> [room ...] [--json|--plain|--dry-run]` / `homepodctl vol ...`: output volume
 - `homepodctl aliases [--json|--plain]` / `homepodctl run <alias> [--json|--plain|--dry-run]`: config shortcuts
 - `homepodctl native-run --shortcut <name> [--json|--dry-run]`: run a Shortcut directly
-- `homepodctl config validate|get|set ...`: validate and edit config values (`defaults.*`)
+- `homepodctl config validate|get|set ...`: validate and edit defaults, aliases and native mappings
 - `homepodctl config-init`: create minimal configuration
 - `homepodctl setup [--choose|--strict] [--no-input] [--backend ...] [--room ...] [--playlist-id ...]`: discover devices and playlists, save defaults, and suggest next steps
 - `homepodctl doctor`: diagnostics checklist

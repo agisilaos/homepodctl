@@ -35,14 +35,7 @@ func resolveNativePlaylistShortcut(cfg *native.Config, room, playlist string) (s
 	if cfg == nil {
 		return "", fmt.Errorf("native backend requires config")
 	}
-	if cfg.Native.Playlists == nil {
-		return "", fmt.Errorf("no native mapping for room=%q playlist=%q", room, playlist)
-	}
-	m := cfg.Native.Playlists[room]
-	shortcut := ""
-	if m != nil {
-		shortcut = m[playlist]
-	}
+	shortcut := cfg.Native.Playlists[room][playlist]
 	if strings.TrimSpace(shortcut) == "" {
 		return "", fmt.Errorf("no native mapping for room=%q playlist=%q", room, playlist)
 	}
@@ -53,14 +46,7 @@ func resolveNativeVolumeShortcut(cfg *native.Config, room string, value int) (st
 	if cfg == nil {
 		return "", fmt.Errorf("native backend requires config")
 	}
-	if cfg.Native.VolumeShortcuts == nil {
-		return "", fmt.Errorf("no native volume mapping for room=%q value=%d", room, value)
-	}
-	m := cfg.Native.VolumeShortcuts[room]
-	shortcut := ""
-	if m != nil {
-		shortcut = m[fmt.Sprint(value)]
-	}
+	shortcut := cfg.Native.VolumeShortcuts[room][fmt.Sprint(value)]
 	if strings.TrimSpace(shortcut) == "" {
 		return "", fmt.Errorf("no native volume mapping for room=%q value=%d", room, value)
 	}

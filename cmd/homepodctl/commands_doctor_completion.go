@@ -2,9 +2,10 @@ package main
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/agisilaos/homepodctl/internal/native"
@@ -191,24 +192,18 @@ func completionData(cfg *native.Config) completionValues {
 			roomSet[room] = true
 		}
 	}
-	values := completionValues{
-		aliases:   make([]string, 0, len(aliasSet)),
-		rooms:     make([]string, 0, len(roomSet)),
-		playlists: make([]string, 0, len(playlistSet)),
+	return completionValues{
+		aliases:   sortedCandidates(aliasSet),
+		rooms:     sortedCandidates(roomSet),
+		playlists: sortedCandidates(playlistSet),
 	}
-	for alias := range aliasSet {
-		values.aliases = append(values.aliases, alias)
+}
+
+func sortedCandidates(set map[string]bool) []string {
+	if len(set) == 0 {
+		return []string{}
 	}
-	for room := range roomSet {
-		values.rooms = append(values.rooms, room)
-	}
-	for playlist := range playlistSet {
-		values.playlists = append(values.playlists, playlist)
-	}
-	sort.Strings(values.aliases)
-	sort.Strings(values.rooms)
-	sort.Strings(values.playlists)
-	return values
+	return slices.Sorted(maps.Keys(set))
 }
 
 func validateCompletionCandidates(kind string, candidates []string) error {

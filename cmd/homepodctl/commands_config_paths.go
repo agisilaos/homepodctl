@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -10,9 +12,7 @@ import (
 
 func validateConfigValues(cfg *native.Config) []string {
 	var issues []string
-	switch cfg.Defaults.Backend {
-	case "", "airplay", "native":
-	default:
+	if cfg.Defaults.Backend != "" && !validBackend(cfg.Defaults.Backend) {
 		issues = append(issues, fmt.Sprintf("defaults.backend must be airplay|native, got %q", cfg.Defaults.Backend))
 	}
 	if cfg.Defaults.Volume != nil && (*cfg.Defaults.Volume < 0 || *cfg.Defaults.Volume > 100) {
@@ -23,11 +23,12 @@ func validateConfigValues(cfg *native.Config) []string {
 			issues = append(issues, fmt.Sprintf("defaults.rooms[%d] must be non-empty", i))
 		}
 	}
-	for name, a := range cfg.Aliases {
+	for _, name := range slices.Sorted(maps.Keys(cfg.Aliases)) {
+		a := cfg.Aliases[name]
 		if strings.TrimSpace(name) == "" {
 			issues = append(issues, "aliases key must be non-empty")
 		}
-		if a.Backend != "" && a.Backend != "airplay" && a.Backend != "native" {
+		if a.Backend != "" && !validBackend(a.Backend) {
 			issues = append(issues, fmt.Sprintf("aliases.%s.backend must be airplay|native, got %q", name, a.Backend))
 		}
 		for i, room := range a.Rooms {
@@ -39,11 +40,13 @@ func validateConfigValues(cfg *native.Config) []string {
 			issues = append(issues, fmt.Sprintf("aliases.%s.volume must be 0..100, got %d", name, *a.Volume))
 		}
 	}
-	for room, mappings := range cfg.Native.Playlists {
+	for _, room := range slices.Sorted(maps.Keys(cfg.Native.Playlists)) {
+		mappings := cfg.Native.Playlists[room]
 		if strings.TrimSpace(room) == "" {
 			issues = append(issues, "native.playlists room key must be non-empty")
 		}
-		for playlist, shortcut := range mappings {
+		for _, playlist := range slices.Sorted(maps.Keys(mappings)) {
+			shortcut := mappings[playlist]
 			if strings.TrimSpace(playlist) == "" {
 				issues = append(issues, fmt.Sprintf("native.playlists.%s playlist key must be non-empty", room))
 			}
@@ -52,11 +55,13 @@ func validateConfigValues(cfg *native.Config) []string {
 			}
 		}
 	}
-	for room, mappings := range cfg.Native.VolumeShortcuts {
+	for _, room := range slices.Sorted(maps.Keys(cfg.Native.VolumeShortcuts)) {
+		mappings := cfg.Native.VolumeShortcuts[room]
 		if strings.TrimSpace(room) == "" {
 			issues = append(issues, "native.volumeShortcuts room key must be non-empty")
 		}
-		for volStr, shortcut := range mappings {
+		for _, volStr := range slices.Sorted(maps.Keys(mappings)) {
+			shortcut := mappings[volStr]
 			n, err := strconv.Atoi(volStr)
 			if err != nil || n < 0 || n > 100 {
 				issues = append(issues, fmt.Sprintf("native.volumeShortcuts.%s.%s key must be 0..100", room, volStr))
@@ -162,7 +167,7 @@ func setConfigPathValue(cfg *native.Config, key string, values []string) error {
 			return usageErrf("%s expects exactly 1 value", key)
 		}
 		v := strings.TrimSpace(values[0])
-		if v != "airplay" && v != "native" {
+		if !validBackend(v) {
 			return usageErrf("%s must be airplay|native", key)
 		}
 		cfg.Defaults.Backend = v
@@ -178,28 +183,16 @@ func setConfigPathValue(cfg *native.Config, key string, values []string) error {
 		cfg.Defaults.Shuffle = value
 		return nil
 	case "defaults.volume":
-		if len(values) != 1 {
-			return usageErrf("%s expects exactly 1 value", key)
+		volume, err := configVolume(key, values)
+		if err != nil {
+			return err
 		}
-		v := strings.TrimSpace(values[0])
-		if v == "null" {
-			cfg.Defaults.Volume = nil
-			return nil
-		}
-		n, err := strconv.Atoi(v)
-		if err != nil || n < 0 || n > 100 {
-			return usageErrf("%s expects 0..100 or null", key)
-		}
-		cfg.Defaults.Volume = &n
+		cfg.Defaults.Volume = volume
 		return nil
 	case "defaults.rooms":
-		rooms := make([]string, 0, len(values))
-		for _, v := range values {
-			r := strings.TrimSpace(v)
-			if r == "" {
-				return usageErrf("%s values must be non-empty", key)
-			}
-			rooms = append(rooms, r)
+		rooms, err := configRooms(key, values)
+		if err != nil {
+			return err
 		}
 		cfg.Defaults.Rooms = rooms
 		return nil
@@ -215,9 +208,6 @@ func setConfigPathValue(cfg *native.Config, key string, values []string) error {
 		if aliasName == "" {
 			return usageErrf("alias name must be non-empty in path %q", key)
 		}
-		if cfg.Aliases == nil {
-			cfg.Aliases = map[string]native.Alias{}
-		}
 		a := cfg.Aliases[aliasName]
 		switch field {
 		case "backend":
@@ -225,18 +215,14 @@ func setConfigPathValue(cfg *native.Config, key string, values []string) error {
 				return usageErrf("%s expects exactly 1 value", key)
 			}
 			v := strings.TrimSpace(values[0])
-			if v != "airplay" && v != "native" {
+			if !validBackend(v) {
 				return usageErrf("%s must be airplay|native", key)
 			}
 			a.Backend = v
 		case "rooms":
-			rooms := make([]string, 0, len(values))
-			for _, v := range values {
-				r := strings.TrimSpace(v)
-				if r == "" {
-					return usageErrf("%s values must be non-empty", key)
-				}
-				rooms = append(rooms, r)
+			rooms, err := configRooms(key, values)
+			if err != nil {
+				return err
 			}
 			a.Rooms = rooms
 		case "playlist":
@@ -256,29 +242,19 @@ func setConfigPathValue(cfg *native.Config, key string, values []string) error {
 			v := strings.ToLower(strings.TrimSpace(values[0]))
 			if v == "null" {
 				a.Shuffle = nil
-				cfg.Aliases[aliasName] = a
-				return nil
+			} else {
+				b, ok := parseBoolWord(v)
+				if !ok {
+					return usageErrf("%s expects boolean true|false or null", key)
+				}
+				a.Shuffle = &b
 			}
-			b, ok := parseBoolWord(v)
-			if !ok {
-				return usageErrf("%s expects boolean true|false or null", key)
-			}
-			a.Shuffle = &b
 		case "volume":
-			if len(values) != 1 {
-				return usageErrf("%s expects exactly 1 value", key)
+			volume, err := configVolume(key, values)
+			if err != nil {
+				return err
 			}
-			v := strings.TrimSpace(values[0])
-			if v == "null" {
-				a.Volume = nil
-				cfg.Aliases[aliasName] = a
-				return nil
-			}
-			n, err := strconv.Atoi(v)
-			if err != nil || n < 0 || n > 100 {
-				return usageErrf("%s expects 0..100 or null", key)
-			}
-			a.Volume = &n
+			a.Volume = volume
 		case "shortcut":
 			if len(values) != 1 {
 				return usageErrf("%s expects exactly 1 value", key)
@@ -286,6 +262,9 @@ func setConfigPathValue(cfg *native.Config, key string, values []string) error {
 			a.Shortcut = strings.TrimSpace(values[0])
 		default:
 			return usageErrf("unsupported config path %q", key)
+		}
+		if cfg.Aliases == nil {
+			cfg.Aliases = map[string]native.Alias{}
 		}
 		cfg.Aliases[aliasName] = a
 		return nil
@@ -303,13 +282,7 @@ func setConfigPathValue(cfg *native.Config, key string, values []string) error {
 		if room == "" || playlist == "" || shortcut == "" {
 			return usageErrf("%s expects non-empty room, playlist, and shortcut", key)
 		}
-		if cfg.Native.Playlists == nil {
-			cfg.Native.Playlists = map[string]map[string]string{}
-		}
-		if cfg.Native.Playlists[room] == nil {
-			cfg.Native.Playlists[room] = map[string]string{}
-		}
-		cfg.Native.Playlists[room][playlist] = shortcut
+		cfg.Native.Playlists = setShortcutMapping(cfg.Native.Playlists, room, playlist, shortcut)
 		return nil
 	}
 	if len(parts) >= 4 && parts[0] == "native" && parts[1] == "volumeShortcuts" {
@@ -329,14 +302,47 @@ func setConfigPathValue(cfg *native.Config, key string, values []string) error {
 		if room == "" || shortcut == "" {
 			return usageErrf("%s expects non-empty room and shortcut", key)
 		}
-		if cfg.Native.VolumeShortcuts == nil {
-			cfg.Native.VolumeShortcuts = map[string]map[string]string{}
-		}
-		if cfg.Native.VolumeShortcuts[room] == nil {
-			cfg.Native.VolumeShortcuts[room] = map[string]string{}
-		}
-		cfg.Native.VolumeShortcuts[room][volumeKey] = shortcut
+		cfg.Native.VolumeShortcuts = setShortcutMapping(cfg.Native.VolumeShortcuts, room, volumeKey, shortcut)
 		return nil
 	}
 	return usageErrf("unsupported config path %q", key)
+}
+
+func validBackend(value string) bool { return value == "airplay" || value == "native" }
+
+func configVolume(key string, values []string) (*int, error) {
+	if len(values) != 1 {
+		return nil, usageErrf("%s expects exactly 1 value", key)
+	}
+	v := strings.TrimSpace(values[0])
+	if v == "null" {
+		return nil, nil
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 0 || n > 100 {
+		return nil, usageErrf("%s expects 0..100 or null", key)
+	}
+	return &n, nil
+}
+
+func configRooms(key string, values []string) ([]string, error) {
+	rooms := make([]string, len(values))
+	for i, v := range values {
+		rooms[i] = strings.TrimSpace(v)
+		if rooms[i] == "" {
+			return nil, usageErrf("%s values must be non-empty", key)
+		}
+	}
+	return rooms, nil
+}
+
+func setShortcutMapping(mappings map[string]map[string]string, room, key, shortcut string) map[string]map[string]string {
+	if mappings == nil {
+		mappings = make(map[string]map[string]string)
+	}
+	if mappings[room] == nil {
+		mappings[room] = make(map[string]string)
+	}
+	mappings[room][key] = shortcut
+	return mappings
 }
