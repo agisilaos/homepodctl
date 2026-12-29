@@ -8,6 +8,9 @@ Use automation routines to run repeatable playback flows without remembering eac
 homepodctl automation init --preset morning > morning.yaml
 ```
 
+For suggestions while editing, associate the [automation schema](../schemas/README.md)
+with `morning.yaml`. Keep the version quoted as `"1"`.
+
 Available presets:
 
 - `morning`

@@ -11,6 +11,7 @@
 - [User quickstart](automation/quickstart-user.md)
 - [Agent quickstart](automation/quickstart-agent.md)
 - [Troubleshooting](automation/troubleshooting.md)
+- [Editor schemas for configuration and automation](schemas/README.md)
 - [Config paths and examples](config-paths.md)
 - [Config persistence design](config-persistence-design.md)
 - R11 flag compatibility decision: [Reject irrelevant command flags](adr/0001-reject-irrelevant-command-flags.md)

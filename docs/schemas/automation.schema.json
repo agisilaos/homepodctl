@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "homepodctl automation v1",
+  "description": "Author a routine in JSON or YAML. Check the finished file with homepodctl automation validate.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "name", "steps"],
+  "properties": {
+    "version": { "const": "1", "description": "Quote the version in YAML." },
+    "name": { "$ref": "#/$defs/name" },
+    "defaults": { "$ref": "#/$defs/defaults" },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          { "$ref": "#/$defs/out.set" },
+          { "$ref": "#/$defs/play" },
+          { "$ref": "#/$defs/volume.set" },
+          { "$ref": "#/$defs/wait" },
+          { "$ref": "#/$defs/transport" }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "name": { "type": "string", "pattern": "\\S" },
+    "rooms": { "type": "array", "items": { "$ref": "#/$defs/name" } },
+    "volume": { "type": "integer", "minimum": 0, "maximum": 100 },
+    "defaults": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "backend": { "enum": ["airplay", "native"] },
+        "rooms": { "$ref": "#/$defs/rooms", "description": "Set play destinations here, outside the play step." },
+        "volume": { "$ref": "#/$defs/volume" },
+        "shuffle": { "type": "boolean" }
+      }
+    },
+    "out.set": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "rooms"],
+      "properties": {
+        "type": { "const": "out.set" },
+        "rooms": { "$ref": "#/$defs/rooms", "minItems": 1 }
+      }
+    },
+    "play": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "oneOf": [{ "required": ["query"] }, { "required": ["playlistId"] }],
+      "properties": {
+        "type": { "const": "play" },
+        "query": { "$ref": "#/$defs/name", "description": "AirPlay search text or exact native playlist name." },
+        "playlistId": { "$ref": "#/$defs/name", "description": "Music persistent ID. Omit query when using an ID." }
+      }
+    },
+    "volume.set": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "value"],
+      "properties": {
+        "type": { "const": "volume.set" },
+        "value": { "$ref": "#/$defs/volume" },
+        "rooms": { "$ref": "#/$defs/rooms" }
+      }
+    },
+    "wait": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "state", "timeout"],
+      "properties": {
+        "type": { "const": "wait" },
+        "state": { "enum": ["playing", "paused", "stopped"] },
+        "timeout": {
+          "type": "string",
+          "description": "Go duration such as 20s, 1.5s or 1m30s. The CLI checks the inclusive 1s to 10m range.",
+          "pattern": "^(([0-9]+(\\.[0-9]*)?|\\.[0-9]+)(ns|us|µs|μs|ms|s|m|h))+$"
+        }
+      }
+    },
+    "transport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "action"],
+      "properties": {
+        "type": { "const": "transport" },
+        "action": { "const": "stop" }
+      }
+    }
+  },
+  "examples": [
+    {
+      "version": "1",
+      "name": "Office reset and play",
+      "defaults": { "rooms": ["Home Office"], "backend": "airplay", "shuffle": false },
+      "steps": [
+        { "type": "transport", "action": "stop" },
+        { "type": "out.set", "rooms": ["Home Office"] },
+        { "type": "play", "query": "Deep Focus" },
+        { "type": "wait", "state": "playing", "timeout": "20s" },
+        { "type": "volume.set", "value": 25, "rooms": ["Home Office"] }
+      ]
+    }
+  ]
+}

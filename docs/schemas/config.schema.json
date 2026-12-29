@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "homepodctl configuration",
+  "description": "Optional authoring checks for config.json. Run homepodctl config validate to check saved settings.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "defaults": { "$ref": "#/$defs/defaults" },
+    "aliases": {
+      "type": ["object", "null"],
+      "propertyNames": { "$ref": "#/$defs/name" },
+      "additionalProperties": { "$ref": "#/$defs/alias" }
+    },
+    "native": { "$ref": "#/$defs/native" }
+  },
+  "$defs": {
+    "name": { "type": "string", "pattern": "\\S" },
+    "backend": { "enum": ["airplay", "native", ""] },
+    "rooms": {
+      "type": ["array", "null"],
+      "items": { "$ref": "#/$defs/name" },
+      "description": "One destination name per entry. Spaces and dots can appear inside a name."
+    },
+    "volume": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "maximum": 100,
+      "description": "Zero mutes. Use null to clear a preference."
+    },
+    "defaults": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "backend": { "$ref": "#/$defs/backend", "description": "Defaults to airplay." },
+        "rooms": { "$ref": "#/$defs/rooms" },
+        "playlistId": { "type": "string", "description": "Music persistent ID used by direct playback without a target." },
+        "shuffle": { "type": "boolean" },
+        "volume": { "$ref": "#/$defs/volume" }
+      }
+    },
+    "alias": {
+      "type": "object",
+      "description": "An alias can select outputs without specifying a playlist.",
+      "additionalProperties": false,
+      "properties": {
+        "backend": { "$ref": "#/$defs/backend", "description": "An empty backend inherits the default." },
+        "rooms": { "$ref": "#/$defs/rooms" },
+        "playlist": { "type": "string", "description": "AirPlay search text or an exact native playlist mapping name." },
+        "playlistId": { "type": "string", "description": "An AirPlay ID takes precedence over playlist text." },
+        "shortcut": { "type": "string", "description": "A nonempty Shortcut name bypasses playlist and volume handling." },
+        "volume": { "$ref": "#/$defs/volume" },
+        "shuffle": { "type": ["boolean", "null"], "description": "Use false to turn shuffle off or null to leave it unchanged." }
+      }
+    },
+    "native": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "playlists": {
+          "description": "Room, then exact playlist name, then Shortcut name.",
+          "type": ["object", "null"],
+          "propertyNames": { "$ref": "#/$defs/name" },
+          "additionalProperties": {
+            "type": ["object", "null"],
+            "propertyNames": { "$ref": "#/$defs/name" },
+            "additionalProperties": { "$ref": "#/$defs/name" }
+          }
+        },
+        "volumeShortcuts": {
+          "description": "Room, then level written as 0 through 100 without padding, then Shortcut name.",
+          "type": ["object", "null"],
+          "propertyNames": { "$ref": "#/$defs/name" },
+          "additionalProperties": {
+            "type": ["object", "null"],
+            "propertyNames": { "pattern": "^(0|[1-9][0-9]?|100)$", "not": { "pattern": "\\s" } },
+            "additionalProperties": { "$ref": "#/$defs/name" }
+          }
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "defaults": { "backend": "airplay", "rooms": ["Home Office"], "volume": 25, "shuffle": false },
+      "aliases": {
+        "focus": { "playlist": "Deep Focus", "shuffle": false },
+        "desk": { "rooms": ["Home Office"] }
+      },
+      "native": {
+        "playlists": { "Home Office": { "Deep Focus": "Play Focus" } },
+        "volumeShortcuts": { "Home Office": { "25": "Office Volume 25" } }
+      }
+    }
+  ]
+}

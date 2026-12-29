@@ -681,6 +681,10 @@ For a wrapped preview, check the inner `plan` against `automation-result` for
 `plan automation run` or `action-result` for the other targets. The schemas
 describe output. Use `automation validate` to check a routine file.
 
+For input files, [optional editor schemas](docs/schemas/README.md) catch
+typos in `config.json` and JSON or YAML routines while you edit. They are
+standalone files and do not change CLI validation.
+
 ## Command cheat sheet
 
 For `volume` and `vol`, the last `--value` takes precedence over every `--volume`.

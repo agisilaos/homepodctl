@@ -4,6 +4,8 @@ Use `homepodctl config get PATH --json` to read a saved value. An alias lookup
 shows the stored field before defaults apply. Use `homepodctl plan run NAME --json`
 to see the effective settings.
 
+For checks as you type, associate the [config schema](schemas/README.md) with your saved file.
+
 ## Defaults
 
 | Path | Values accepted by `config set` |
