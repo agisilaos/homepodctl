@@ -87,19 +87,23 @@ func newCompletionVocabulary(values completionValues) completionVocabulary {
 	for alias := range commandFlagAliases {
 		paths[alias] = true
 	}
-	for name := range paths {
-		if !strings.Contains(name, " ") {
-			v.groups["commands"] = append(v.groups["commands"], name)
-		}
-	}
-	sort.Strings(v.groups["commands"])
 	for command, child := range planTargetSubcommands {
 		paths["plan "+command] = true
 		if child != "" {
 			paths["plan "+command+" "+child] = true
 		}
 	}
+	children := make(map[string][]string)
+	for path := range paths {
+		parent, child := "root", path
+		if i := strings.LastIndexByte(path, ' '); i >= 0 {
+			parent, child = path[:i], path[i+1:]
+		}
+		children[parent] = append(children[parent], child)
+	}
+	v.groups["commands"] = children["root"]
 	paths["root"] = true
+	v.contexts = make([]completionContext, 0, len(paths))
 	for _, name := range sortedKeys(paths) {
 		leaf := strings.TrimPrefix(name, "plan ")
 		spec, isLeaf := commandFlagSpecs[leaf]
@@ -107,6 +111,9 @@ func newCompletionVocabulary(values completionValues) completionVocabulary {
 			spec, isLeaf = flagsForCommand(leaf), true
 		}
 		c := completionContext{name: name, legacy: spec.legacySyntax, literal: spec.literalTail}
+		if isLeaf {
+			c.options = make([]string, 0, len(spec.flags)+2)
+		}
 		for _, flag := range sortedKeys(spec.flags) {
 			option := "--" + flag
 			if flag == "f" {
@@ -124,14 +131,9 @@ func newCompletionVocabulary(values completionValues) completionVocabulary {
 			c.options = append(c.options, "--help", "-h")
 			c.terminal = []string{"--help", "-h"}
 		}
-		for path := range paths {
-			if child, ok := strings.CutPrefix(path, name+" "); ok && !strings.Contains(child, " ") {
-				c.children = append(c.children, child)
-			}
-		}
+		c.children = children[name]
 		if name == "root" {
 			c.options = sortedKeys(globalFlagNames)
-			c.children = v.groups["commands"]
 			for option, meaning := range globalFlagNames {
 				if meaning == "help" || meaning == "version" {
 					c.terminal = append(c.terminal, option)
@@ -179,12 +181,14 @@ func newCompletionVocabulary(values completionValues) completionVocabulary {
 }
 
 func (v completionVocabulary) addInlineGroup(option, group string) {
-	if _, exists := v.groups["inline:"+option]; exists {
+	key := "inline:" + option
+	if _, exists := v.groups[key]; exists {
 		return
 	}
+	prefix := option + "="
 	candidates := make([]string, 0, len(v.groups[group]))
 	for _, value := range v.groups[group] {
-		candidates = append(candidates, option+"="+value)
+		candidates = append(candidates, prefix+value)
 	}
-	v.groups["inline:"+option] = candidates
+	v.groups[key] = candidates
 }

@@ -3,6 +3,7 @@ package main
 import (
 	_ "embed"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -23,11 +24,11 @@ func renderCompletionShell(v completionVocabulary) string {
 	var contexts, groups, boolPatterns, candidates strings.Builder
 	for _, c := range v.contexts {
 		fmt.Fprintf(&contexts, "    %s)\n      options=(%s)\n      value_flags=(%s)\n      position_flags=(%s)\n      boolean_flags=(%s)\n      terminal=(%s)\n      children=(%s)\n      positional=%s start=%d repeat=%d stop=%d legacy=%d literal=%d ;;\n",
-			shellArrayLiteral([]string{c.name}), shellArrayLiteral(c.options), shellArrayLiteral(c.values), shellArrayLiteral(c.positionFlags), shellArrayLiteral(c.booleans), shellArrayLiteral(c.terminal), shellArrayLiteral(c.children),
-			shellArrayLiteral([]string{c.positional}), c.start, boolNumber(c.repeat), boolNumber(c.stop), boolNumber(c.legacy), boolNumber(c.literal))
+			shellStringLiteral(c.name), shellArrayLiteral(c.options), shellArrayLiteral(c.values), shellArrayLiteral(c.positionFlags), shellArrayLiteral(c.booleans), shellArrayLiteral(c.terminal), shellArrayLiteral(c.children),
+			shellStringLiteral(c.positional), c.start, boolNumber(c.repeat), boolNumber(c.stop), boolNumber(c.legacy), boolNumber(c.literal))
 	}
 	for _, flag := range sortedKeys(completionValueGroups) {
-		fmt.Fprintf(&groups, "    %s) value_group=%s ;;\n", shellArrayLiteral([]string{flag}), shellArrayLiteral([]string{completionValueGroups[flag]}))
+		fmt.Fprintf(&groups, "    %s) value_group=%s ;;\n", shellStringLiteral(flag), shellStringLiteral(completionValueGroups[flag]))
 	}
 	for i, word := range sortedKeys(booleanWords) {
 		if i > 0 {
@@ -44,7 +45,7 @@ func renderCompletionShell(v completionVocabulary) string {
 	for _, name := range sortedKeys(v.groups) {
 		values := v.groups[name]
 		descriptions := completionGroupDescriptions(name, values)
-		fmt.Fprintf(&candidates, "    %s) candidates=(%s); descriptions=(%s) ;;\n", shellArrayLiteral([]string{name}), shellArrayLiteral(values), shellArrayLiteral(descriptions))
+		fmt.Fprintf(&candidates, "    %s) candidates=(%s); descriptions=(%s) ;;\n", shellStringLiteral(name), shellArrayLiteral(values), shellArrayLiteral(descriptions))
 	}
 	return strings.NewReplacer("{{CONTEXTS}}", contexts.String(), "{{VALUE_GROUPS}}", groups.String(),
 		"{{BOOLEAN_WORDS}}", boolPatterns.String(), "{{CANDIDATES}}", candidates.String()).Replace(sharedCompletionShell)
@@ -179,14 +180,6 @@ _homepodctl "$@"
 `
 }
 
-func fishArrayLiteral(values []string) string {
-	literals := make([]string, 0, len(values))
-	for _, value := range values {
-		literals = append(literals, fishStringLiteral(value))
-	}
-	return strings.Join(literals, " ")
-}
-
 func renderFishCompletion(values completionValues) string {
 	v := newCompletionVocabulary(values)
 	var contexts, valueGroups, registrations strings.Builder
@@ -199,8 +192,12 @@ func renderFishCompletion(values completionValues) string {
 		fmt.Fprintf(&valueGroups, "            case %s\n                set group %s\n", fishStringLiteral(flag), fishStringLiteral(completionValueGroups[flag]))
 	}
 	for _, name := range sortedKeys(v.groups) {
-		candidates := append([]string(nil), v.groups[name]...)
-		for i, description := range completionGroupDescriptions(name, candidates) {
+		candidates := v.groups[name]
+		descriptions := completionGroupDescriptions(name, candidates)
+		if len(descriptions) > 0 {
+			candidates = slices.Clone(candidates)
+		}
+		for i, description := range descriptions {
 			if description != "" {
 				candidates[i] += "\t" + description
 			}

@@ -257,20 +257,41 @@ func renderCompletion(shell string, values completionValues) (string, error) {
 	}
 }
 
-// shellArrayLiteral encodes words for Bash and Zsh using single quotes.
-func shellArrayLiteral(values []string) string {
-	literals := make([]string, 0, len(values))
+// Write quoted words directly into the array without a second slice of strings.
+func quotedWords(values []string, escape func(string) string) string {
+	var b strings.Builder
+	size := 0
 	for _, value := range values {
-		literals = append(literals, "'"+strings.ReplaceAll(value, "'", `'\''`)+"'")
+		size += len(value) + 3
 	}
-	return strings.Join(literals, " ")
+	b.Grow(size)
+	for i, value := range values {
+		if i > 0 {
+			b.WriteByte(' ')
+		}
+		b.WriteByte('\'')
+		b.WriteString(escape(value))
+		b.WriteByte('\'')
+	}
+	return b.String()
 }
 
-func fishStringLiteral(value string) string {
-	value = strings.ReplaceAll(value, `\`, `\\`)
-	value = strings.ReplaceAll(value, `'`, `\'`)
-	return "'" + value + "'"
+func escapeShellWord(value string) string {
+	return strings.ReplaceAll(value, "'", `'\''`)
 }
+
+func shellStringLiteral(value string) string { return "'" + escapeShellWord(value) + "'" }
+
+// shellArrayLiteral encodes words for Bash and Zsh using single quotes.
+func shellArrayLiteral(values []string) string { return quotedWords(values, escapeShellWord) }
+
+func escapeFishWord(value string) string {
+	value = strings.ReplaceAll(value, `\`, `\\`)
+	return strings.ReplaceAll(value, `'`, `\'`)
+}
+
+func fishStringLiteral(value string) string   { return "'" + escapeFishWord(value) + "'" }
+func fishArrayLiteral(values []string) string { return quotedWords(values, escapeFishWord) }
 
 func appendFishCompletion(fish *strings.Builder, condition string, values []string) {
 	if len(values) == 0 {

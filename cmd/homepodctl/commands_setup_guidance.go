@@ -127,7 +127,7 @@ func (r *setupResult) addGuidance(previous native.DefaultsConfig, library []musi
 	if devicesOK && len(rooms) == 0 {
 		r.suggestedRoom = suggestedSetupRoom(r.Devices, states)
 		if r.suggestedRoom != "" {
-			r.Next = append(r.Next, "homepodctl setup --room="+shellArrayLiteral([]string{r.suggestedRoom}))
+			r.Next = append(r.Next, "homepodctl setup --room="+shellStringLiteral(r.suggestedRoom))
 		} else {
 			roomsReady = false
 			r.Warnings = append(r.Warnings, "No available destination with a unique name was discovered. Check device availability and give destinations distinct names before selecting default rooms.")
@@ -148,14 +148,14 @@ func (r *setupResult) addGuidance(previous native.DefaultsConfig, library []musi
 	}
 	suffix := ""
 	if r.suggestedRoom != "" {
-		suffix = " --room=" + shellArrayLiteral([]string{r.suggestedRoom})
+		suffix = " --room=" + shellStringLiteral(r.suggestedRoom)
 	}
 	if playlistState == "found" {
 		r.Next = append([]string{"homepodctl play" + suffix}, r.Next...)
 		return
 	}
 	for _, playlist := range r.Playlists {
-		r.Next = append(r.Next, "homepodctl play --backend airplay --playlist-id="+shellArrayLiteral([]string{playlist.PersistentID})+suffix)
+		r.Next = append(r.Next, "homepodctl play --backend airplay --playlist-id="+shellStringLiteral(playlist.PersistentID)+suffix)
 	}
 }
 
