@@ -18,6 +18,7 @@ import (
 type fakeTUIPlaybackService struct {
 	snapshot    music.PlaybackSnapshot
 	snapshotErr error
+	bounded     bool
 	actions     []string
 	route       []string
 	volumeRoom  string
@@ -25,7 +26,8 @@ type fakeTUIPlaybackService struct {
 	actionErr   error
 }
 
-func (f *fakeTUIPlaybackService) Snapshot(context.Context) (music.PlaybackSnapshot, error) {
+func (f *fakeTUIPlaybackService) Snapshot(ctx context.Context) (music.PlaybackSnapshot, error) {
+	_, f.bounded = ctx.Deadline()
 	return f.snapshot, f.snapshotErr
 }
 
@@ -555,5 +557,138 @@ func TestTUIMutationsRejectAmbiguousOrReplacedRoom(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestTUISnapshotCommandOwnsSortedDevices(t *testing.T) {
+	service := &fakeTUIPlaybackService{snapshot: sampleTUISnapshot()}
+	m := newTUIModel(t.Context(), service, tuiOptions{refresh: time.Second, actionTimeout: time.Second})
+	msg := m.Init()().(tuiSnapshotMsg)
+	if !service.bounded || msg.err != nil {
+		t.Fatalf("bounded=%t, err=%v", service.bounded, msg.err)
+	}
+	next, _ := m.Update(msg)
+	if next.(tuiModel).snapshot.Devices[0].Name != "Bedroom" || service.snapshot.Devices[0].Name != "Living Room" {
+		t.Fatal("the model must sort its own copy of the snapshot")
+	}
+}
+
+func tuiKey(m tuiModel, key rune) (tuiModel, tea.Cmd) {
+	next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{key}})
+	return next.(tuiModel), cmd
+}
+
+func TestTUINavigation(t *testing.T) {
+	service := &fakeTUIPlaybackService{}
+	m := readyTUIModel(service)
+	m, _ = tuiKey(m, 'k')
+	if m.focusKey != "id:L1" {
+		t.Errorf("wrap up: %s", m.focusKey)
+	}
+	m, _ = tuiKey(m, 'j')
+	if m.focusKey != "id:B1" {
+		t.Errorf("wrap down: %s", m.focusKey)
+	}
+	for _, want := range []bool{true, false} {
+		var cmd tea.Cmd
+		m, cmd = tuiKey(m, '?')
+		if m.showHelp != want || cmd != nil {
+			t.Fatalf("help=%t", m.showHelp)
+		}
+	}
+	next, _ := m.Update(tuiSnapshotMsg{})
+	m, _ = tuiKey(next.(tuiModel), 'j')
+	if m.focusKey != "" {
+		t.Errorf("focus on empty list: %s", m.focusKey)
+	}
+	_, quit := tuiKey(m, 'q')
+	if quit == nil {
+		t.Fatal("no quit command")
+	}
+	if _, ok := quit().(tea.QuitMsg); !ok || len(service.actions) != 0 {
+		t.Errorf("expected quit without actions, got %v", service.actions)
+	}
+}
+
+func TestTUITransportInterlock(t *testing.T) {
+	for key, action := range map[rune]string{' ': "playpause", 's': "stop", 'n': "next", 'b': "previous"} {
+		t.Run(action, func(t *testing.T) {
+			service := &fakeTUIPlaybackService{snapshot: sampleTUISnapshot()}
+			m, cmd := tuiKey(readyTUIModel(service), key)
+			if !m.busy || cmd == nil {
+				t.Fatal("transport did not start")
+			}
+			if _, dup := tuiKey(m, key); dup != nil {
+				t.Fatal("dispatched again while busy")
+			}
+			next, refresh := m.Update(cmd())
+			if len(service.actions) != 1 || service.actions[0] != action || next.(tuiModel).busy || !next.(tuiModel).refreshing || refresh == nil {
+				t.Fatalf("actions=%v, expected refresh after %s", service.actions, action)
+			}
+			if _, ok := refresh().(tuiSnapshotMsg); !ok {
+				t.Fatal("missing snapshot")
+			}
+		})
+	}
+}
+
+func TestTUIVolumeLimits(t *testing.T) {
+	for _, tc := range []struct {
+		from int
+		key  rune
+		want int
+	}{{0, '-', 0}, {100, '+', 100}, {2, '-', 0}, {98, '=', 100}} {
+		service := &fakeTUIPlaybackService{snapshot: sampleTUISnapshot()}
+		m := readyTUIModel(service)
+		m.snapshot.Devices[0].Volume = tc.from
+		_, cmd := tuiKey(m, tc.key)
+		if tc.from == tc.want {
+			if cmd != nil {
+				t.Errorf("redundant volume request at %d", tc.from)
+			}
+			continue
+		}
+		if cmd == nil {
+			t.Fatal("missing volume request")
+		}
+		if msg := cmd().(tuiActionMsg); msg.err != nil || service.volumeRoom != "Bedroom" || service.volume != tc.want {
+			t.Fatalf("from %d: %+v, %v", tc.from, service, msg.err)
+		}
+	}
+}
+
+func TestTUIRouteEditingGuards(t *testing.T) {
+	m := readyTUIModel(&fakeTUIPlaybackService{})
+	m.snapshot.Devices[0].Available = false
+	for _, key := range []rune{'x', '+'} {
+		next, cmd := tuiKey(m, key)
+		if cmd != nil || next.pendingEdit || !strings.Contains(next.notice, "unavailable") {
+			t.Fatalf("unavailable room accepted %c", key)
+		}
+	}
+	m.snapshot.Devices[0].Available = true
+	m, _ = tuiKey(m, 'x')
+	if !m.pendingEdit {
+		t.Fatal("missing pending edit")
+	}
+	m, _ = tuiKey(m, 'x')
+	if _, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter}); cmd != nil || m.pendingEdit || m.pendingBase != "" {
+		t.Fatal("reverting a route left pending changes")
+	}
+}
+
+func TestTUIRefreshCoalescing(t *testing.T) {
+	m := readyTUIModel(&fakeTUIPlaybackService{})
+	m.busy = true
+	if _, cmd := tuiKey(m, 'r'); cmd != nil {
+		t.Fatal("refresh during action")
+	}
+	m.busy = false
+	next, cmd := tuiKey(m, 'r')
+	if cmd == nil || !next.refreshing {
+		t.Fatal("manual refresh did not start")
+	}
+	if again, dup := tuiKey(next, 'r'); dup != nil || again.refreshGeneration != next.refreshGeneration {
+		t.Fatal("duplicate refresh")
 	}
 }

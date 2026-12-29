@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -138,11 +139,9 @@ func (m tuiModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nextRefresh
 		}
 
-		sort.SliceStable(msg.snapshot.Devices, func(i, j int) bool {
-			return strings.ToLower(msg.snapshot.Devices[i].Name) < strings.ToLower(msg.snapshot.Devices[j].Name)
-		})
-		observedRoute := selectedRouteSignature(msg.snapshot.Devices)
-		confirmed := m.confirmation != nil && m.confirmation.matches(msg.snapshot)
+		m.acceptSnapshot(msg.snapshot, msg.at)
+		observedRoute := selectedRouteSignature(m.snapshot.Devices)
+		confirmed := m.confirmation != nil && m.confirmation.matches(*m.snapshot)
 		confirmationExpired := m.confirmation != nil && !msg.at.Before(m.confirmation.deadline)
 		if confirmed {
 			action := m.confirmation.action
@@ -170,17 +169,12 @@ func (m tuiModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 			m.pendingEdit = false
 			m.pendingBase = ""
 		}
-		m.snapshot = &msg.snapshot
-		m.lastUpdated = msg.at
-		m.stale = false
-		m.lastError = ""
 		if m.noticeKind == tuiNoticeError && strings.HasPrefix(m.notice, "Refresh failed:") {
 			m.notice = ""
 		}
 		if !m.pendingEdit {
 			m.resetPendingRoute()
 		}
-		m.restoreFocus()
 		nextRefresh := m.nextRefreshCmd()
 		return m, nextRefresh
 	case tuiActionMsg:
@@ -293,7 +287,7 @@ func (m tuiModel) startAction(label string, action func(context.Context) error) 
 	m.busy = true
 	m.lastAction = label
 	m.refreshGeneration++
-	return m, m.actionCmd(label, action)
+	return m, m.confirmedActionCmd(label, nil, action)
 }
 
 func (m tuiModel) applyPendingRoute() (tea.Model, tea.Cmd) {
@@ -438,6 +432,7 @@ func (m *tuiModel) setNotice(message string, kind tuiNoticeKind) {
 }
 
 func (m *tuiModel) acceptSnapshot(snapshot music.PlaybackSnapshot, at time.Time) {
+	snapshot.Devices = slices.Clone(snapshot.Devices)
 	sort.SliceStable(snapshot.Devices, func(i, j int) bool {
 		return strings.ToLower(snapshot.Devices[i].Name) < strings.ToLower(snapshot.Devices[j].Name)
 	})
@@ -457,10 +452,6 @@ func (m tuiModel) snapshotCmd() tea.Cmd {
 		finished := time.Now()
 		return tuiSnapshotMsg{snapshot: snapshot, err: err, at: finished, duration: finished.Sub(started)}
 	}
-}
-
-func (m tuiModel) actionCmd(label string, action func(context.Context) error) tea.Cmd {
-	return m.confirmedActionCmd(label, nil, action)
 }
 
 func (m tuiModel) confirmedActionCmd(label string, confirmation *tuiConfirmation, action func(context.Context) error) tea.Cmd {
