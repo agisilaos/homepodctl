@@ -511,13 +511,9 @@ func TestAutomationExecutionPreconditions(t *testing.T) {
 		{"volume rooms", automationVolumeSet{Backend: "native"}, &native.Config{}, "requires rooms", false},
 		{"native route", automationOutSet{Backend: "native", Rooms: []string{"Room"}}, &native.Config{}, "only supports backend=airplay", false},
 		{"empty route", automationVolumeSet{Backend: "airplay"}, nil, "no rooms available", true},
-		{"wait observation", automationWait{State: "playing", timeout: time.Second}, nil, "observation failed", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := recordPlayBackend(t)
-			if tc.name == "wait observation" {
-				r.nowErr = errors.New(tc.want)
-			}
 			err := tc.step.execute(t.Context(), tc.cfg)
 			var want []string
 			if tc.reads {
@@ -527,5 +523,14 @@ func TestAutomationExecutionPreconditions(t *testing.T) {
 				t.Fatalf("err=%v calls=%v", err, r.calls)
 			}
 		})
+	}
+}
+
+func TestAutomationWaitObservationFailure(t *testing.T) {
+	r := recordPlayBackend(t)
+	r.nowErr = errors.New("observation failed")
+	wait := automationWait{State: "playing", timeout: time.Second}
+	if err := wait.execute(t.Context(), nil); !errors.Is(err, r.nowErr) || !reflect.DeepEqual(r.calls, []string{"now"}) {
+		t.Fatalf("err=%v calls=%v", err, r.calls)
 	}
 }

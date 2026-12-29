@@ -38,6 +38,7 @@ func (cli *cliHarness) run(t *testing.T, args ...string) cliResult {
 	t.Helper()
 	return cli.runInput(t, "", args...)
 }
+
 func (cli *cliHarness) runInput(t *testing.T, input string, args ...string) cliResult {
 	t.Helper()
 	cmd := exec.Command(cli.bin, args...)

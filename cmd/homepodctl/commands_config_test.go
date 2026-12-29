@@ -75,15 +75,17 @@ func TestRejectedConfigEditsPreserveState(t *testing.T) {
 
 func TestConfigEditsPreserveSiblingMappings(t *testing.T) {
 	cfg := &native.Config{}
-	for _, group := range []string{"playlists", "volumeShortcuts"} {
-		for _, key := range []string{"A.10", "B.10", "A.20"} {
+	groups := []string{"playlists", "volumeShortcuts"}
+	keys := []string{"A.10", "B.10", "A.20"}
+	for _, group := range groups {
+		for _, key := range keys {
 			if err := setConfigPathValue(cfg, "native."+group+"."+key, []string{group + key}); err != nil {
 				t.Fatal(err)
 			}
 		}
 	}
-	for _, group := range []string{"playlists", "volumeShortcuts"} {
-		for _, key := range []string{"A.10", "B.10", "A.20"} {
+	for _, group := range groups {
+		for _, key := range keys {
 			if got, err := getConfigPathValue(cfg, "native."+group+"."+key); err != nil || got != group+key {
 				t.Errorf("%s %s: %v, %v", group, key, got, err)
 			}
