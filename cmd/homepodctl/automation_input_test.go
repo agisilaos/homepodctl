@@ -39,11 +39,11 @@ func TestAutomationVolumeRejectsBlankRoom(t *testing.T) {
 }
 
 func TestAutomationWaitStopsPolling(t *testing.T) {
-	old := playbackApp.nowPlayingFn
-	t.Cleanup(func() { playbackApp.nowPlayingFn = old })
+	old := playbackApp.playerFn
+	t.Cleanup(func() { playbackApp.playerFn = old })
 	synctest.Test(t, func(t *testing.T) {
 		calls := 0
-		playbackApp.nowPlayingFn = func(context.Context) (music.NowPlaying, error) {
+		playbackApp.playerFn = func(context.Context) (music.NowPlaying, error) {
 			calls++
 			return music.NowPlaying{PlayerState: "paused"}, nil
 		}

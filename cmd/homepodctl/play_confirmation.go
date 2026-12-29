@@ -46,9 +46,6 @@ func observeAirPlay(parent context.Context, out *actionResult) {
 			out.Confirmation = "confirmed"
 			return
 		}
-		if err != nil {
-			return
-		}
 	}
 }
 

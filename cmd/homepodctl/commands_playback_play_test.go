@@ -20,6 +20,7 @@ type playBackendRecorder struct {
 	matches              []music.UserPlaylist
 	nowPlaying           music.NowPlaying
 	nowErr               error
+	playerErr            error
 	searchErr            error
 	lookupErr            error
 	volumeErr            error
@@ -79,7 +80,7 @@ func recordPlayBackend(t *testing.T) *playBackendRecorder {
 	}
 	playbackApp.playerFn = func(context.Context) (music.NowPlaying, error) {
 		r.calls = append(r.calls, "player")
-		return music.NowPlaying{PlayerState: "playing", PlaylistID: "A"}, nil
+		return music.NowPlaying{PlayerState: "playing", PlaylistID: "A"}, r.playerErr
 	}
 	playbackApp.snapshotFn = func(context.Context) (music.PlaybackSnapshot, error) {
 		r.calls = append(r.calls, "snapshot")

@@ -27,10 +27,10 @@ func mustCompileAutomation(t *testing.T, cfg *native.Config, doc *automationFile
 
 func TestAutomationCommandsShareResolvedPlan(t *testing.T) {
 	origOutputs, origVolume, origShuffle := playbackApp.setRouteFn, playbackApp.setVolumeFn, setShuffle
-	origSearch, origPlay, origNow, origStop := searchPlaylists, playPlaylistByID, playbackApp.nowPlayingFn, playbackApp.stopFn
+	origSearch, origPlay, origPlayer, origStop := searchPlaylists, playPlaylistByID, playbackApp.playerFn, playbackApp.stopFn
 	t.Cleanup(func() {
 		playbackApp.setRouteFn, playbackApp.setVolumeFn, setShuffle = origOutputs, origVolume, origShuffle
-		searchPlaylists, playPlaylistByID, playbackApp.nowPlayingFn, playbackApp.stopFn = origSearch, origPlay, origNow, origStop
+		searchPlaylists, playPlaylistByID, playbackApp.playerFn, playbackApp.stopFn = origSearch, origPlay, origPlayer, origStop
 	})
 	var calls []string
 	playbackApp.setRouteFn = func(_ context.Context, rooms []string) error {
@@ -53,7 +53,7 @@ func TestAutomationCommandsShareResolvedPlan(t *testing.T) {
 		calls = append(calls, "play:"+id)
 		return nil
 	}
-	playbackApp.nowPlayingFn = func(context.Context) (music.NowPlaying, error) {
+	playbackApp.playerFn = func(context.Context) (music.NowPlaying, error) {
 		calls = append(calls, "state")
 		return music.NowPlaying{PlayerState: "playing"}, nil
 	}
@@ -528,9 +528,9 @@ func TestAutomationExecutionPreconditions(t *testing.T) {
 
 func TestAutomationWaitObservationFailure(t *testing.T) {
 	r := recordPlayBackend(t)
-	r.nowErr = errors.New("observation failed")
+	r.playerErr = errors.New("observation failed")
 	wait := automationWait{State: "playing", timeout: time.Second}
-	if err := wait.execute(t.Context(), nil); !errors.Is(err, r.nowErr) || !reflect.DeepEqual(r.calls, []string{"now"}) {
+	if err := wait.execute(t.Context(), nil); !errors.Is(err, r.playerErr) || !reflect.DeepEqual(r.calls, []string{"player"}) {
 		t.Fatalf("err=%v calls=%v", err, r.calls)
 	}
 }

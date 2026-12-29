@@ -680,8 +680,9 @@ request. Check `confirmation` in `play --json` to see what Music reported.
   Text mode warns on stderr, including with `--quiet` or `--plain`. Plain output
   keeps its existing columns.
 
-The check has up to two seconds within the command deadline. A mismatch gets
-one more observation after 200 ms. Playback commands run only once. Music
+The check has up to two seconds within the command deadline. If time permits,
+a mismatch or partial response gets one more observation after 200 ms.
+Playback commands run only once. Music
 reports the player and outputs separately. These observations cannot establish
 audibility or continued playback. Native play, previews, aliases and automations
 omit confirmation.
@@ -757,7 +758,8 @@ Each `out.set` step requires its own nonempty list of rooms. A `volume.set` step
 without rooms uses file defaults, then config defaults. If both are empty,
 AirPlay infers selected outputs and native volume fails for lack of rooms.
 Execution has a 15-minute limit. Each non-wait step has a 30-second timeout.
-Each wait timeout covers polling delays and in-flight Music reads. Cancellation stops both.
+Wait steps read player state without listing speakers. Each wait timeout covers
+polling delays and in-flight Music reads. Cancellation stops both.
 
 Inspect the [preset templates](docs/automation/presets/) before running them.
 

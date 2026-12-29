@@ -149,7 +149,7 @@ func (st automationWait) execute(ctx context.Context, _ *native.Config) error {
 		if err := context.Cause(ctx); err != nil {
 			return err
 		}
-		np, err := playbackApp.NowPlaying(ctx)
+		np, err := playbackApp.PlayerDetails(ctx)
 		if cause := context.Cause(ctx); cause != nil {
 			return cause
 		}

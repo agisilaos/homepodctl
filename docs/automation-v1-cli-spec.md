@@ -149,7 +149,7 @@ Not supported in v1: branching, retries, loops, conditions, arbitrary scripts.
 - AirPlay `volume.set` with no step or default rooms infers the currently selected outputs when it executes, so an earlier `out.set` can affect it. Planning does not fill in those rooms.
 - Native mappings are captured from config when the plan is compiled, but required rooms and mappings are checked only at the relevant execution step. A missing mapping can fail after earlier steps have succeeded.
 - The 15-minute execution deadline starts after planning. Non-wait steps each get up to 30 seconds within that deadline.
-- `wait` observes Music state and `transport stop` controls Music even if the resolved backend metadata is `native`. `out.set` requires `airplay` at execution time.
+- `wait` observes Music player state without querying devices and `transport stop` controls Music even if the resolved backend metadata is `native`. `out.set` requires `airplay` at execution time.
 - Execution is sequential and fail-fast: the first failed step stops execution, later steps are marked skipped, and earlier changes are not rolled back.
 - A successful preview does not establish device, playlist, permission, or Shortcut availability. The `resolved` payload remains the offline recipe in run results; it is not rewritten with live lookup results.
 - `homepodctl plan automation run -f <file> --json` wraps the dry-run result under `plan` in the top-level plan envelope. Its nested mode is `dry-run`; direct `automation plan` uses mode `plan`.

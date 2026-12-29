@@ -26,12 +26,13 @@ func TestAirPlayConfirmation(t *testing.T) {
 	}{
 		{"matched", match, nil, false, 1, ""},
 		{"transition", music.NowPlaying{PlayerState: "paused"}, nil, true, 2, ""},
+		{"partial transition", music.NowPlaying{PlayerState: "paused"}, errors.New("device failure"), true, 2, ""},
 		{"paused", music.NowPlaying{PlayerState: "paused"}, nil, false, 2, "playing"},
 		{"wrong ID", music.NowPlaying{PlayerState: "playing", PlaylistID: "B"}, nil, false, 2, "playlist"},
 		{"missing ID", music.NowPlaying{PlayerState: "playing"}, nil, false, 2, "playlist"},
 		{"missing room", music.NowPlaying{PlayerState: "playing", PlaylistID: "A", Outputs: match.Outputs[:1]}, nil, false, 2, "outputs"},
 		{"extra room", music.NowPlaying{PlayerState: "playing", PlaylistID: "A", Outputs: append(slices.Clone(match.Outputs), music.AirPlayDevice{Name: "Hall"})}, nil, false, 2, "outputs"},
-		{"discovery failure", music.NowPlaying{PlayerState: "playing", PlaylistID: "A"}, errors.New("discovery failed"), false, 1, "outputs"},
+		{"discovery failure", music.NowPlaying{PlayerState: "playing", PlaylistID: "A"}, errors.New("discovery failed"), false, 2, "outputs"},
 		{"unavailable", music.NowPlaying{}, errors.New("unavailable"), false, 1, "Music"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -118,7 +119,10 @@ func TestAirPlayFeedbackStreams(t *testing.T) {
 		if tc.plain {
 			args = append(args, "--plain")
 		}
-		stderr := captureStderr(t, func() { out = captureStdout(t, func() { cmdPlay(t.Context(), cfg, args) }) })
+		var stderr string
+		synctest.Test(t, func(t *testing.T) {
+			stderr = captureStderr(t, func() { out = captureStdout(t, func() { cmdPlay(t.Context(), cfg, args) }) })
+		})
 		if out != tc.stdout || !strings.Contains(stderr, "accepted but unconfirmed") || !strings.Contains(stderr, "homepodctl status") {
 			t.Errorf("stdout=%q stderr=%q", out, stderr)
 		}

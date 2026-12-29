@@ -35,13 +35,13 @@ func TestWatchRefreshesReadDeadline(t *testing.T) {
 }
 
 func TestAutomationWaitCanOutlastOneOffCommand(t *testing.T) {
-	oldNow, oldStop := playbackApp.nowPlayingFn, playbackApp.stopFn
-	t.Cleanup(func() { playbackApp.nowPlayingFn, playbackApp.stopFn = oldNow, oldStop })
+	oldPlayer, oldStop := playbackApp.playerFn, playbackApp.stopFn
+	t.Cleanup(func() { playbackApp.playerFn, playbackApp.stopFn = oldPlayer, oldStop })
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := commandContext(t.Context(), "automation")
 		defer cancel()
 		start := time.Now()
-		playbackApp.nowPlayingFn = func(context.Context) (music.NowPlaying, error) {
+		playbackApp.playerFn = func(context.Context) (music.NowPlaying, error) {
 			if time.Since(start) >= 31*time.Second {
 				return music.NowPlaying{PlayerState: "playing"}, nil
 			}
@@ -65,13 +65,13 @@ func TestAutomationWaitCanOutlastOneOffCommand(t *testing.T) {
 }
 
 func TestAutomationWaitsShareExecutionDeadline(t *testing.T) {
-	oldNow := playbackApp.nowPlayingFn
-	t.Cleanup(func() { playbackApp.nowPlayingFn = oldNow })
+	oldPlayer := playbackApp.playerFn
+	t.Cleanup(func() { playbackApp.playerFn = oldPlayer })
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := commandContext(t.Context(), "automation")
 		defer cancel()
 		start := time.Now()
-		playbackApp.nowPlayingFn = func(context.Context) (music.NowPlaying, error) {
+		playbackApp.playerFn = func(context.Context) (music.NowPlaying, error) {
 			if time.Since(start) >= 9*time.Minute {
 				return music.NowPlaying{PlayerState: "playing"}, nil
 			}
@@ -87,12 +87,12 @@ func TestAutomationWaitsShareExecutionDeadline(t *testing.T) {
 }
 
 func TestWaitTimeoutBoundsInFlightRead(t *testing.T) {
-	oldNow := playbackApp.nowPlayingFn
-	t.Cleanup(func() { playbackApp.nowPlayingFn = oldNow })
+	oldPlayer := playbackApp.playerFn
+	t.Cleanup(func() { playbackApp.playerFn = oldPlayer })
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 		defer cancel()
-		playbackApp.nowPlayingFn = func(ctx context.Context) (music.NowPlaying, error) {
+		playbackApp.playerFn = func(ctx context.Context) (music.NowPlaying, error) {
 			<-ctx.Done()
 			return music.NowPlaying{}, ctx.Err()
 		}
@@ -100,6 +100,20 @@ func TestWaitTimeoutBoundsInFlightRead(t *testing.T) {
 		err := (automationWait{State: "playing", timeout: time.Second}).execute(ctx, nil)
 		if err == nil || err.Error() != "wait timeout after 1s for state=playing" || time.Since(start) != time.Second {
 			t.Fatalf("after %v: %v", time.Since(start), err)
+		}
+	})
+}
+
+func TestAutomationWaitSkipsDeviceDiscovery(t *testing.T) {
+	r := recordPlayBackend(t)
+	synctest.Test(t, func(t *testing.T) {
+		playbackApp.nowPlayingFn = func(ctx context.Context) (music.NowPlaying, error) {
+			<-ctx.Done()
+			return music.NowPlaying{}, ctx.Err()
+		}
+		wait := automationWait{State: "playing", timeout: time.Second}
+		if err := wait.execute(t.Context(), nil); err != nil || len(r.calls) != 1 || r.calls[0] != "player" {
+			t.Fatalf("err=%v calls=%v", err, r.calls)
 		}
 	})
 }
