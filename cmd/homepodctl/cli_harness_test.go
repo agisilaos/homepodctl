@@ -36,7 +36,14 @@ func newCLIHarness(t *testing.T) *cliHarness {
 
 func (cli *cliHarness) run(t *testing.T, args ...string) cliResult {
 	t.Helper()
+	return cli.runInput(t, "", args...)
+}
+func (cli *cliHarness) runInput(t *testing.T, input string, args ...string) cliResult {
+	t.Helper()
 	cmd := exec.Command(cli.bin, args...)
+	if input != "" {
+		cmd.Stdin = strings.NewReader(input)
+	}
 	cmd.Env = cli.env
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout

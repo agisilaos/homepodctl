@@ -12,8 +12,20 @@ import (
 var (
 	cliBinaryOnce sync.Once
 	cliBinaryPath string
+	cliBinaryDir  string
 	cliBinaryErr  error
 )
+
+func TestMain(m *testing.M) {
+	code := m.Run()
+	if cliBinaryDir != "" {
+		if err := os.RemoveAll(cliBinaryDir); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			code = 1
+		}
+	}
+	os.Exit(code)
+}
 
 func buildCLIBinary(t *testing.T) string {
 	t.Helper()
@@ -25,6 +37,7 @@ func buildCLIBinary(t *testing.T) string {
 			return
 		}
 
+		cliBinaryDir = tmpDir
 		bin := filepath.Join(tmpDir, "homepodctl")
 		repoRoot := filepath.Clean(filepath.Join("..", ".."))
 		build := exec.Command("go", "build", "-o", bin, "./cmd/homepodctl")
