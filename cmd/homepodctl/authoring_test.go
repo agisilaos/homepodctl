@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -90,6 +91,7 @@ func TestAuthoringSchemas(t *testing.T) {
 			checkInputFields(t, native.NativeConfig{}, defs["native"])
 		} else {
 			checkInputFields(t, automationFile{}, schema)
+			checkStepSchemas(t, schema)
 			checkInputFields(t, automationDefaults{}, defs["defaults"])
 			checkInputFields(t, automationStep{}, defs["out.set"], defs["play"], defs["volume.set"], defs["wait"], defs["transport"])
 		}
@@ -104,23 +106,88 @@ func TestAuthoringSchemas(t *testing.T) {
 	}
 }
 
+// The union of fields alone cannot detect a property moved to the wrong step.
+func checkStepSchemas(t *testing.T, schema inputSchema) {
+	t.Helper()
+	fields := map[string][]string{
+		"out.set":    {"rooms", "type"},
+		"play":       {"playlistId", "query", "type"},
+		"volume.set": {"rooms", "type", "value"},
+		"wait":       {"state", "timeout", "type"},
+		"transport":  {"action", "type"},
+	}
+	var steps struct {
+		Items struct {
+			OneOf []struct {
+				Ref string `json:"$ref"`
+			}
+		}
+	}
+	if err := json.Unmarshal(schema.Properties["steps"], &steps); err != nil {
+		t.Fatal(err)
+	}
+	var refs, wantRefs []string
+	for _, option := range steps.Items.OneOf {
+		refs = append(refs, option.Ref)
+	}
+	for _, name := range sortedKeys(fields) {
+		wantRefs = append(wantRefs, "#/$defs/"+name)
+	}
+	slices.Sort(refs)
+	if !slices.Equal(refs, wantRefs) {
+		t.Errorf("step references %q, want %q", refs, wantRefs)
+	}
+	for name, want := range fields {
+		props := schema.Defs[name].Properties
+		if got := sortedKeys(props); !slices.Equal(got, want) {
+			t.Errorf("%s properties %q, want %q", name, got, want)
+		}
+		var discriminator struct{ Const string }
+		if err := json.Unmarshal(props["type"], &discriminator); err != nil || discriminator.Const != name {
+			t.Errorf("%s type must be fixed to %q, got %s", name, name, props["type"])
+		}
+	}
+}
+
 // The optional editor check reads the same fixtures, with a separate verdict.
 // Keep existing runtime acceptance explicit when the schema is stricter.
 func TestAuthoredInputCompatibility(t *testing.T) {
-	var cases []struct {
-		Name, Kind string
-		Runtime    bool
-		Value      json.RawMessage
-	}
+	var cases []json.RawMessage
 	readAuthoringJSON(t, "testdata/authoring.json", &cases)
 	if len(cases) == 0 {
 		t.Fatal("missing authoring cases")
 	}
-	for _, tc := range cases {
+	// A broken fixture must not count as an expected runtime rejection.
+	seen := make(map[string]bool)
+	for i, raw := range cases {
+		var tc struct {
+			Name, Kind      string
+			Editor, Runtime *bool
+			Value           json.RawMessage
+		}
+		decoder := json.NewDecoder(bytes.NewReader(raw))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&tc); err != nil {
+			t.Errorf("case %d: %v", i, err)
+			continue
+		}
+		if strings.TrimSpace(tc.Name) == "" || seen[tc.Name] {
+			t.Errorf("case %d: empty or duplicate name %q", i, tc.Name)
+			continue
+		}
+		seen[tc.Name] = true
+		if tc.Kind != "config" && tc.Kind != "automation" {
+			t.Errorf("%s: unknown kind %q", tc.Name, tc.Kind)
+			continue
+		}
+		if tc.Editor == nil || tc.Runtime == nil || tc.Value == nil {
+			t.Errorf("%s: explicit editor, runtime and value fields required", tc.Name)
+			continue
+		}
 		t.Run(tc.Name, func(t *testing.T) {
 			err := validateAuthoredInput(tc.Kind, tc.Value)
-			if (err == nil) != tc.Runtime {
-				t.Errorf("want valid=%v, got %v for %s", tc.Runtime, err, tc.Value)
+			if (err == nil) != *tc.Runtime {
+				t.Errorf("want valid=%v, got %v for %s", *tc.Runtime, err, tc.Value)
 			}
 		})
 	}
