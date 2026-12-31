@@ -444,6 +444,9 @@ failures from `config-init`, `setup`, and `config set` use exit code `3`
 
 If `doctor` reports a config error, inspect the file at the reported path, fix its
 JSON syntax or access permissions, and run `homepodctl config validate` again.
+Save `config.json` as UTF-8. Invalid bytes stop config reads and writes so
+an unrelated edit cannot silently rename a room or Shortcut. A literal `�`
+is valid. For invalid UTF-8, the location marks the first malformed byte.
 For JSON syntax and type errors, the reported line and byte column start at 1.
 They mark where decoding failed, which may be the end of a value. A character
 such as `π` occupies two UTF-8 bytes. Once the file parses, `config validate`

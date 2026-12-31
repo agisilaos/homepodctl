@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/agisilaos/homepodctl/internal/music"
 	"github.com/agisilaos/homepodctl/internal/native"
@@ -70,6 +71,9 @@ func parseSetupOptions(args []string) (setupOptions, error) {
 		noInput:    noInput,
 		strict:     strict,
 	}
+	if !utf8.ValidString(opts.playlistID) {
+		return setupOptions{}, usageErrf("setup --playlist-id must be valid UTF-8")
+	}
 	if flags.has("playlist-id") && opts.playlistID == "" {
 		return setupOptions{}, usageErrf("setup --playlist-id must be non-empty; use config set defaults.playlistId \"\" to clear a saved playlist")
 	}
@@ -93,6 +97,9 @@ func parseSetupOptions(args []string) (setupOptions, error) {
 	}
 	var issues []string
 	for i, room := range opts.rooms {
+		if !utf8.ValidString(room) {
+			return setupOptions{}, usageErrf("setup --room %d must be valid UTF-8", i+1)
+		}
 		if strings.TrimSpace(room) == "" {
 			issues = append(issues, fmt.Sprintf("defaults.rooms[%d] must be non-empty", i))
 		}

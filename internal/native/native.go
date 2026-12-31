@@ -105,6 +105,9 @@ func LoadConfigOptional() (*Config, error) {
 		}
 		return nil, &ConfigError{Op: "read", Path: path, Err: err}
 	}
+	if err := inputdiag.UTF8(b); err != nil {
+		return nil, &ConfigError{Op: "parse", Path: path, Err: err}
+	}
 	var cfg Config
 	if err := json.Unmarshal(b, &cfg); err != nil {
 		return nil, &ConfigError{Op: "parse", Path: path, Err: inputdiag.JSON(b, 0, err)}
@@ -113,7 +116,7 @@ func LoadConfigOptional() (*Config, error) {
 	return &cfg, nil
 }
 
-// SaveConfig writes cfg without validating or normalizing its values.
+// SaveConfig requires encodable text but does not normalize or validate settings.
 // New files are created with mode 0600; existing file permissions are unchanged.
 func SaveConfig(cfg *Config) error {
 	path, err := ConfigPath()
@@ -122,6 +125,9 @@ func SaveConfig(cfg *Config) error {
 	}
 	if cfg == nil {
 		return &ConfigError{Op: "encode", Path: path, Err: errors.New("cannot save nil config")}
+	}
+	if err := configTextError(cfg); err != nil {
+		return &ConfigError{Op: "encode", Path: path, Err: err}
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return &ConfigError{Op: "mkdir", Path: filepath.Dir(path), Err: err}

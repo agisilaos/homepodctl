@@ -15,6 +15,10 @@ edits, and validation stay with callers; saving does not normalize values.
   created a file. Existing regular files remain untouched even when the JSON
   is invalid. Symlinks, directories, other nonregular paths and inspection failures
   other than a missing file return a `ConfigError` before writing.
+- Before creating directories, the writer checks that all strings and map
+  keys are valid UTF-8. An encoding failure preserves the previous file.
+  A literal replacement character is valid. New text fields need the same
+  check because Go's JSON encoder silently substitutes malformed bytes.
 - Nil input returns an encode `ConfigError` before filesystem changes,
   preventing accidental replacement of a config with JSON `null`.
 - Setup and `config set` persistence failures use exit code 3 / `CONFIG_ERROR`,

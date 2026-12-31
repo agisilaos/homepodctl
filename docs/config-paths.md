@@ -63,3 +63,8 @@ mappings and volume mappings in that order, with map keys sorted within each gro
 An unreadable or malformed file produces a `CONFIG_ERROR` envelope on stderr
 and no report on stdout. Both failures exit with code 3. A missing file uses
 built-in defaults. Validation does not check live rooms, playlists or Shortcuts.
+
+If the error reports invalid UTF-8, open a backup copy of the reported file
+in an editor that can show byte offsets. Find the indicated line and count
+bytes from 1 within that line. Check the original spelling of the affected
+room, alias or Shortcut before saving as UTF-8. Run `config validate` again.
