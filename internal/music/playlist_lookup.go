@@ -2,7 +2,6 @@ package music
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -19,16 +18,15 @@ func FindUserPlaylistNameByPersistentID(ctx context.Context, persistentID string
 		req := readRequest{operation: lookupPlaylist, playlistID: persistentID}
 		_, err = runMusicRead(ctx, func(ctx context.Context) ([]byte, error) {
 			return musicReader.read(ctx, req, func(raw []byte) error {
-				// json.Unmarshal silently replaces invalid UTF-8.
-				if !utf8.Valid(raw) {
-					return errors.New("invalid UTF-8 in playlist reply")
-				}
 				var names []*string
-				if e := json.Unmarshal(raw, &names); e != nil {
+				if e := decodeMetadata(raw, &names); e != nil {
 					return e
 				}
-				if len(names) != 1 || names[0] == nil {
-					return errors.New("expected one playlist name")
+				if len(names) != 1 {
+					return fmt.Errorf("expected one playlist name, got %d", len(names))
+				}
+				if names[0] == nil {
+					return errors.New("expected one playlist name, got null")
 				}
 				out = *names[0]
 				return nil
@@ -44,6 +42,9 @@ end tell
 	}
 	if err != nil {
 		return "", err
+	}
+	if !utf8.ValidString(out) {
+		return "", errors.New("invalid UTF-8 in playlist reply")
 	}
 	out = strings.TrimSpace(out)
 	if out == "" {

@@ -300,7 +300,9 @@ for that read. If macOS denies access, check System Settings → Privacy & Secur
 
 Playlist discovery preserves names verbatim, including whitespace, tabs, newlines,
 and Unicode, through native JSON transport. Malformed or incomplete playlist
-metadata fails the command rather than returning a partial or corrupted list.
+metadata fails the command. The reader rejects invalid UTF-8 bytes in JSON
+replies. For missing fields, record numbers start at 1. Run with `--verbose`
+for backend details.
 
 For similar names, run `homepodctl playlists --limit 0 --plain` to match each name to its persistent ID. Copy the ID into `homepodctl play --playlist-id YOUR_PLAYLIST_ID --dry-run`. The preview shows the requested ID without checking whether the playlist still exists.
 

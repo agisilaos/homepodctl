@@ -3,7 +3,6 @@ package music
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -34,16 +33,24 @@ func decodeDevices(out []byte) ([]AirPlayDevice, error) {
 		Available, Selected, Active              *bool
 		Volume                                   *int
 	}
-	if err := json.Unmarshal(out, &rows); err != nil {
+	if err := decodeMetadata(out, &rows); err != nil {
 		return nil, fmt.Errorf("decode device metadata: %w", err)
 	}
 	if rows == nil {
 		return nil, errors.New("device metadata must be an array")
 	}
-	var devices []AirPlayDevice
+	if len(rows) == 0 {
+		return nil, nil
+	}
+	devices := make([]AirPlayDevice, 0, len(rows))
 	for i, r := range rows {
-		if r.Name == nil || r.Kind == nil || r.NetworkAddress == nil || r.PersistentID == nil || r.Available == nil || r.Selected == nil || r.Active == nil || r.Volume == nil {
-			return nil, fmt.Errorf("incomplete device metadata record %d", i+1)
+		if field := firstMissing(
+			metadataField{"name", r.Name == nil}, metadataField{"kind", r.Kind == nil},
+			metadataField{"available", r.Available == nil}, metadataField{"selected", r.Selected == nil},
+			metadataField{"active", r.Active == nil}, metadataField{"volume", r.Volume == nil},
+			metadataField{"networkAddress", r.NetworkAddress == nil}, metadataField{"persistentID", r.PersistentID == nil},
+		); field != "" {
+			return nil, fmt.Errorf("incomplete device metadata record %d: missing %s", i+1, field)
 		}
 		devices = append(devices, AirPlayDevice{
 			Name: strings.TrimSpace(*r.Name), Kind: strings.TrimSpace(*r.Kind),

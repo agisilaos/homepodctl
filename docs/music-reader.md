@@ -39,16 +39,38 @@ write ends the helper with a failure. Closing input normally ends it cleanly.
 - The parent discards a helper with a mismatched reply or broken stream and
   can retry a read once. These read retries do not repeat playback commands.
 
+## Reading diagnostics
+
+The reader validates every playlist record before filtering or limiting the
+list. A missing field in record 2 can therefore fail a request for a single
+result. Device and playlist record numbers start at 1. These diagnostics
+identify fields without printing the affected names.
+
+A line and byte column in a metadata decoding error refer to the JSON reply.
+Both start at 1. For example, `夜` takes three UTF-8 bytes. Those positions
+are separate from locations in a config file or automation routine.
+Use `--verbose` for the underlying error when the CLI reports a backend failure.
+
+The helper retries malformed device, player and name lookup records once
+with a new worker. Playlist rows are validated after the helper returns
+a complete JSON array. A bad row there fails the listing or search.
+A malformed script reply also fails decoding without repeating the command.
+
+Custom `osascript` runners can return tab-separated player details.
+The legacy parser accepts decimal commas. Invalid or non-finite times
+such as `NaN` and `Infinity` become zero so the receipt remains valid JSON.
+
 ## Offline verification
 
 Run the following from the repository root on macOS.
 
 ```sh
 go test ./internal/playlisthelper
+go test ./internal/music -run '^Test(CorruptReaderText|LegacyPlayerNumbers|MetadataPositions|ReaderDiagnostics)$'
 go test ./internal/music -run '^TestReaderStatusDependsOnOperation$'
 ```
 
-The first command exercises descriptor, player and stream fixtures. The
-second uses a local process that returns known statuses. Neither needs
+These commands exercise descriptor, player, metadata and stream fixtures. The
+last uses a local process that returns known statuses. None needs
 access to a Music library. These tests cannot establish permission behavior
 on a particular Mac, actual Music metadata or audibility on a speaker.

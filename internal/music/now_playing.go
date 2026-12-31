@@ -2,7 +2,6 @@ package music
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -66,11 +65,17 @@ func decodePlayerScript(raw []byte) (NowPlaying, error) {
 	if strings.HasPrefix(strings.TrimSpace(text), "[") {
 		return decodeNowPlaying(raw)
 	}
-	parts := strings.Split(text, "\t")
+	parts := strings.SplitN(text, "\t", 12)
+	if len(parts) > 11 {
+		return NowPlaying{}, errors.New("invalid player metadata from osascript: more than 11 columns")
+	}
 	if len(parts) <= 4 && knownPlayerState(strings.TrimSpace(parts[0])) {
 		parts = append(parts, make([]string, 11-len(parts))...)
 	}
-	if len(parts) != 11 || strings.TrimSpace(parts[0]) == "" {
+	if len(parts) != 11 {
+		return NowPlaying{}, fmt.Errorf("invalid player metadata from osascript: got %d columns", len(parts))
+	}
+	if strings.TrimSpace(parts[0]) == "" {
 		return NowPlaying{}, errors.New("invalid player metadata from osascript")
 	}
 	for i := range parts {
@@ -101,17 +106,23 @@ func decodeNowPlaying(raw []byte) (NowPlaying, error) {
 		Position, Duration                                                *float64
 		Shuffle                                                           *bool
 	}
-	if err := json.Unmarshal(raw, &rows); err != nil {
+	if err := decodeMetadata(raw, &rows); err != nil {
 		return NowPlaying{}, fmt.Errorf("decode Now Playing metadata: %w", err)
 	}
 	if len(rows) != 1 {
-		return NowPlaying{}, errors.New("expected one Now Playing record")
+		return NowPlaying{}, fmt.Errorf("expected one Now Playing record, got %d", len(rows))
 	}
 	r := rows[0]
-	if r.State == nil || strings.TrimSpace(*r.State) == "" || r.Repeat == nil || strings.TrimSpace(*r.Repeat) == "" ||
-		r.Position == nil || r.Shuffle == nil || r.Playlist == nil || r.PlaylistID == nil ||
-		r.Name == nil || r.Artist == nil || r.Album == nil || r.Duration == nil || r.TrackID == nil {
-		return NowPlaying{}, errors.New("incomplete Now Playing metadata")
+	if field := firstMissing(
+		metadataField{"State", r.State == nil || strings.TrimSpace(*r.State) == ""},
+		metadataField{"Repeat", r.Repeat == nil || strings.TrimSpace(*r.Repeat) == ""},
+		metadataField{"Position", r.Position == nil}, metadataField{"Shuffle", r.Shuffle == nil},
+		metadataField{"Playlist", r.Playlist == nil}, metadataField{"PlaylistID", r.PlaylistID == nil},
+		metadataField{"Name", r.Name == nil}, metadataField{"Artist", r.Artist == nil},
+		metadataField{"Album", r.Album == nil}, metadataField{"Duration", r.Duration == nil},
+		metadataField{"TrackID", r.TrackID == nil},
+	); field != "" {
+		return NowPlaying{}, fmt.Errorf("incomplete Now Playing metadata: missing or blank %s", field)
 	}
 	return NowPlaying{
 		PlayerState: strings.TrimSpace(*r.State), PlayerPositionS: *r.Position,

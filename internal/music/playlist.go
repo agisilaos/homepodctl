@@ -3,14 +3,11 @@ package music
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
-
-	"github.com/agisilaos/homepodctl/internal/inputdiag"
 )
 
 const playlistJSONHandler = `
@@ -57,17 +54,27 @@ func readPlaylistRecords(ctx context.Context) ([]playlistRecord, error) {
 	if err != nil {
 		return nil, err
 	}
+	return decodePlaylistRecords(out)
+}
+
+func decodePlaylistRecords(out []byte) ([]playlistRecord, error) {
 	var records []playlistRecord
-	if err := json.Unmarshal(out, &records); err != nil {
-		return nil, fmt.Errorf("decode playlist metadata: %w", inputdiag.JSON(out, 0, err))
+	if err := decodeMetadata(out, &records); err != nil {
+		return nil, fmt.Errorf("decode playlist metadata: %w", err)
 	}
 	if records == nil {
 		return nil, fmt.Errorf("playlist metadata must be an array")
 	}
 	// Validate the complete response before applying query or limit.
 	for i, p := range records {
-		if p.PersistentID == nil || strings.TrimSpace(*p.PersistentID) == "" || p.Name == nil || p.Smart == nil || p.Genius == nil {
-			return nil, fmt.Errorf("playlist metadata record %d requires persistentID, name, smart, and genius", i+1)
+		if field := firstMissing(
+			metadataField{"persistentID", p.PersistentID == nil}, metadataField{"name", p.Name == nil},
+			metadataField{"smart", p.Smart == nil}, metadataField{"genius", p.Genius == nil},
+		); field != "" {
+			return nil, fmt.Errorf("playlist metadata record %d: missing %s", i+1, field)
+		}
+		if strings.TrimSpace(*p.PersistentID) == "" {
+			return nil, fmt.Errorf("playlist metadata record %d: blank persistentID", i+1)
 		}
 	}
 	return records, nil
