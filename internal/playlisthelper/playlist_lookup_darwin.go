@@ -1,7 +1,5 @@
 package playlisthelper
 
-import "unicode/utf8"
-
 // The request parser admits only 16 hexadecimal digits. Ask Music for
 // names matching the ID in one event, without enumerating other properties.
 func (a *appleEvents) lookupPlaylist(id string) ([]string, int32) {
@@ -26,13 +24,9 @@ func (a *appleEvents) lookupPlaylist(id string) ([]string, int32) {
 		return nil, int32(e)
 	}
 	defer a.dispose(&name)
-	b, e := a.bytes(&name)
+	value, e := descriptorText(a.bytes(&name))
 	if e != 0 {
 		return nil, int32(e)
 	}
-	// Reject bad descriptor data before the JSON encoder replaces it.
-	if !utf8.Valid(b) {
-		return nil, -1700
-	}
-	return []string{string(b)}, 0
+	return []string{value}, 0
 }

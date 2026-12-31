@@ -28,6 +28,9 @@ write ends the helper with a failure. Closing input normally ends it cleanly.
   AppleScript for that read. A dictionary mismatch such as `!-1700` allows
   fallback for device, player and ID lookup requests. Playlist listing
   reports a read failure for that status.
+- Native text properties must contain valid UTF-8. Invalid bytes follow the
+  existing conversion failure path (`-1700`) before JSON encoding can change
+  a name or ID. A literal replacement character (`�`) is valid text.
 - Permission denial and Apple Event timeout `!-1712` are reported as errors.
   A timeout does not establish that permission was denied.
 - For Now Playing, the helper reads metadata on both sides of the player

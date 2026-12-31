@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/ebitengine/purego"
 )
@@ -236,9 +237,16 @@ func (a *appleEvents) playlist(row *aeDesc) (playlist, int16) {
 type propertyReader func(string, string) ([]byte, int16)
 
 func textProperty(field propertyReader, key string) (string, int16) {
-	b, e := field(key, "utf8")
-	if e != 0 {
-		return "", e
+	return descriptorText(field(key, "utf8"))
+}
+
+// Reject malformed descriptor data before the JSON encoder replaces bytes.
+func descriptorText(b []byte, code int16) (string, int16) {
+	if code != 0 {
+		return "", code
+	}
+	if !utf8.Valid(b) {
+		return "", -1700
 	}
 	return string(b), 0
 }

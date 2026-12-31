@@ -156,3 +156,67 @@ func TestPlayerReadFailureBoundaries(t *testing.T) {
 		}
 	}
 }
+
+func TestTextDescriptorIntegrity(t *testing.T) {
+	// Invalid descriptor bytes must not reach the JSON encoder. It replaces
+	// them with U+FFFD, which could also occur in a real playlist title.
+	for _, key := range []string{"pnam", "pPIS", "pMAC", "pArt", "pAlb"} {
+		t.Run(key, func(t *testing.T) {
+			read := func(field, kind string) ([]byte, int16) {
+				if field == key {
+					return []byte("bad\xfftext"), 0
+				}
+				switch kind {
+				case "enum":
+					return wordBytes(fourCC("kAPH")), 0
+				case "long", "sing":
+					return wordBytes(0), 0
+				case "bool":
+					return []byte{0}, 0
+				}
+				return []byte("valid"), 0
+			}
+			if key == "pnam" || key == "pPIS" {
+				if got, code := decodePlaylist(read); code != -1700 || got != (playlist{}) {
+					t.Errorf("playlist: %+v, %d", got, code)
+				}
+			}
+			if key == "pnam" || key == "pPIS" || key == "pMAC" {
+				if got, code := decodeDevice(read); code != -1700 {
+					t.Errorf("device: %+v, %d", got, code)
+				}
+			}
+			if key != "pMAC" {
+				var track mediaInfo
+				if code := decodeTrack(&track, read); code != -1700 {
+					t.Errorf("track: %+v, %d", track, code)
+				}
+			}
+		})
+	}
+	for _, value := range []string{"", "A\x00B", "Mix\ufffd🎵"} {
+		got, code := textProperty(func(string, string) ([]byte, int16) { return []byte(value), 0 }, "pnam")
+		if code != 0 || got != value {
+			t.Errorf("%q became %q (status %d)", value, got, code)
+		}
+	}
+	if _, code := textProperty(func(string, string) ([]byte, int16) { return []byte{0xff}, -1743 }, "pnam"); code != -1743 {
+		t.Errorf("lost original failure: %d", code)
+	}
+}
+
+func TestOptionalTextPresence(t *testing.T) {
+	for _, tc := range []struct {
+		value            string
+		status, wantCode int16
+		want             string
+	}{
+		{"", -1701, 0, "original"}, {"", 0, 0, ""}, {"\xff", 0, -1700, "original"},
+	} {
+		got := "original"
+		code := optionalText(func(string, string) ([]byte, int16) { return []byte(tc.value), tc.status }, "pArt", &got)
+		if code != tc.wantCode || got != tc.want {
+			t.Errorf("%+v: %q, %d", tc, got, code)
+		}
+	}
+}
