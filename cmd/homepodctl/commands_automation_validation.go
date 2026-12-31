@@ -73,6 +73,9 @@ func parseAutomationBytes(source []byte) (*automationFile, error) {
 	}
 	var doc automationFile
 	if b[0] == '{' {
+		if err := inputdiag.UTF8(source); err != nil {
+			return nil, automationValidationErrf("invalid automation JSON: %v", err)
+		}
 		if err := json.Unmarshal(b, &doc); err != nil {
 			return nil, automationValidationErrf("invalid automation JSON: %v", inputdiag.JSON(source, skipped, err))
 		}

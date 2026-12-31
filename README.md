@@ -862,6 +862,8 @@ This tool is macOS-only (it relies on `osascript` + Music.app, and optionally `s
 Start with the [user quickstart](docs/automation/quickstart-user.md) or [agent quickstart](docs/automation/quickstart-agent.md). See the [CLI specification](docs/automation-v1-cli-spec.md) and [troubleshooting guide](docs/automation/troubleshooting.md).
 
 `automation init` and `automation validate` work even if config.json is malformed. Planning and execution still load your saved defaults.
+Use UTF-8 for JSON routines and `automation init --name`. Invalid bytes in
+a JSON routine stop the whole run before the first step.
 
 Preview a routine from stdin with `homepodctl plan automation run -f - --json < routine.yaml`.
 The wrapper checks the child’s dry-run result before returning it under `plan`.

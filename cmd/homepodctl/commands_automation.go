@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/agisilaos/homepodctl/internal/native"
 	"gopkg.in/yaml.v3"
@@ -176,6 +177,9 @@ func cmdAutomationInit(args []string) {
 		die(err)
 	}
 	name := strings.TrimSpace(flags.string("name"))
+	if !utf8.ValidString(name) {
+		die(usageErrf("automation init --name must be valid UTF-8"))
+	}
 	if name != "" {
 		doc.Name = name
 	}
