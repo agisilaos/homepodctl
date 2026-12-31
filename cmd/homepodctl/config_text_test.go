@@ -93,11 +93,8 @@ func TestInvalidConfigArgument(t *testing.T) {
 func TestLiteralReplacementCharacter(t *testing.T) {
 	cli := newOfflineRoomCLI(t)
 	const name = "Night�月"
-	for _, args := range [][]string{{"aliases.mix.playlist", name}, {"defaults.volume", "25"}} {
-		if got := cli.run(t, append([]string{"config", "set"}, args...)...); got.ExitCode != 0 {
-			t.Fatal(got)
-		}
-	}
+	cli.saveSetting(t, "aliases.mix.playlist", name)
+	cli.saveSetting(t, "defaults.volume", "25")
 	if got := cli.run(t, "config", "get", "aliases.mix.playlist"); got.ExitCode != 0 || got.Stdout != name+"\n" {
 		t.Fatal(got)
 	}

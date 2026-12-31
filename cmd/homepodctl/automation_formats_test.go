@@ -156,11 +156,9 @@ func TestWaitFormatBoundaries(t *testing.T) {
 
 func TestRoutinePreviewSources(t *testing.T) {
 	cli := newOfflineRoomCLI(t)
-	for _, setting := range [][]string{{"defaults.rooms", "Living Room"}, {"defaults.volume", "0"}, {"defaults.shuffle", "false"}} {
-		if got := cli.run(t, append([]string{"config", "set"}, setting...)...); got.ExitCode != 0 {
-			t.Fatal(got)
-		}
-	}
+	cli.saveSetting(t, "defaults.rooms", "Living Room")
+	cli.saveSetting(t, "defaults.volume", "0")
+	cli.saveSetting(t, "defaults.shuffle", "false")
 	doc := automationFile{Version: "1", Name: "Night 月", Steps: []automationStep{
 		{Type: "play", Query: "Focus🎵\n\"Mix\""}, {Type: "volume.set", Value: intPtr(0)}, {Type: "transport", Action: "stop"},
 	}}
