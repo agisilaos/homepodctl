@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/agisilaos/homepodctl/internal/inputdiag"
 
@@ -89,7 +90,45 @@ func parseAutomationBytes(source []byte) (*automationFile, error) {
 	if err := yaml.Unmarshal(b, &doc); err != nil {
 		return nil, automationValidationErrf("invalid automation YAML: %v", err)
 	}
+	if err := checkYAMLText(&doc); err != nil {
+		return nil, err
+	}
 	return &doc, nil
+}
+
+// YAML can decode !!binary into arbitrary Go strings. Check even unused
+// fields because the original step is included in the JSON report.
+func checkYAMLText(doc *automationFile) error {
+	if !utf8.ValidString(doc.Version) {
+		return automationValidationErrf("version: invalid UTF-8")
+	}
+	if !utf8.ValidString(doc.Name) {
+		return automationValidationErrf("name: invalid UTF-8")
+	}
+	if !utf8.ValidString(doc.Defaults.Backend) {
+		return automationValidationErrf("defaults.backend: invalid UTF-8")
+	}
+	for i, room := range doc.Defaults.Rooms {
+		if !utf8.ValidString(room) {
+			return automationValidationErrf("defaults.rooms[%d]: invalid UTF-8", i)
+		}
+	}
+	for i, st := range doc.Steps {
+		for _, field := range [...]struct{ key, value string }{
+			{"type", st.Type}, {"query", st.Query}, {"playlistId", st.PlaylistID},
+			{"state", st.State}, {"timeout", st.Timeout}, {"action", st.Action},
+		} {
+			if !utf8.ValidString(field.value) {
+				return automationValidationErrf("steps[%d].%s: invalid UTF-8", i, field.key)
+			}
+		}
+		for j, room := range st.Rooms {
+			if !utf8.ValidString(room) {
+				return automationValidationErrf("steps[%d].rooms[%d]: invalid UTF-8", i, j)
+			}
+		}
+	}
+	return nil
 }
 
 func validateAutomation(doc *automationFile) error {

@@ -1,12 +1,15 @@
 package main
 
 import (
+	"bytes"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf16"
 )
 
 func TestRoutineEncoding(t *testing.T) {
@@ -48,5 +51,48 @@ func TestRoutineNameEncoding(t *testing.T) {
 	doc, err := parseAutomationBytes([]byte(got.Stdout))
 	if got.ExitCode != 0 || err != nil || doc.Name != "月�" {
 		t.Fatal(got, err)
+	}
+}
+
+// BOM-marked UTF-16 goes through the YAML reader even for a flow mapping
+// that looks like JSON. Preserve its valid text without changing dispatch.
+func TestRoutineBOMText(t *testing.T) {
+	for _, source := range []string{
+		"{\"version\":\"1\",\"name\":\"月�\",\"steps\":[{\"type\":\"play\",\"query\":\"🎵\"}]}",
+		"version: \"1\"\nname: 月�\nsteps: [{type: play, query: 🎵}]",
+	} {
+		for _, order := range []binary.ByteOrder{binary.LittleEndian, binary.BigEndian} {
+			var buf bytes.Buffer
+			if err := binary.Write(&buf, order, utf16.Encode([]rune("\ufeff"+source))); err != nil {
+				t.Fatal(err)
+			}
+			doc, err := parseAutomationBytes(buf.Bytes())
+			if err != nil || doc.Name != "月�" || len(doc.Steps) != 1 || doc.Steps[0].Query != "🎵" {
+				t.Fatalf("%v: %+v %v", order, doc, err)
+			}
+		}
+	}
+}
+
+func TestRoutineYAMLBinaryText(t *testing.T) {
+	const header = "version: \"1\"\nname: Night\n"
+	const steps = "steps:\n  - {type: transport, action: stop}\n  - {type: play, query: !!binary Qv8=}"
+	cli := newOfflineRoomCLI(t)
+	requireCommandError(t, cli.runInput(t, header+steps, "automation", "run", "-f", "-", "--json"), 3, "AUTOMATION_VALIDATION_ERROR", "stdin", "steps[1].query", "invalid UTF-8")
+	for _, tc := range []struct{ body, path string }{
+		{"defaults: {rooms: [A, !!binary Qv8=]}", "defaults.rooms[1]"},
+		{"steps: [{type: out.set, rooms: [!!binary Qv8=]}]", "steps[0].rooms[0]"},
+		{"steps: [{type: play, playlistId: !!binary Qv8=}]", "steps[0].playlistId"},
+		{"steps: [{type: transport, action: stop, query: !!binary Qv8=}]", "steps[0].query"},
+	} {
+		doc, err := parseAutomationBytes([]byte(header + tc.body))
+		if err == nil || doc != nil || !strings.Contains(err.Error(), tc.path) || !strings.Contains(err.Error(), "invalid UTF-8") {
+			t.Errorf("%s: %+v %v", tc.path, doc, err)
+		}
+	}
+	valid := strings.Replace(steps, "Qv8=", "77+9", 1)
+	doc, err := parseAutomationBytes([]byte(header + valid))
+	if err != nil || len(doc.Steps) != 2 || doc.Steps[1].Query != "�" {
+		t.Fatal(doc, err)
 	}
 }

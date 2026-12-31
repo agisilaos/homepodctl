@@ -90,9 +90,16 @@ Routines accept YAML or JSON. Room lists in defaults, `out.set` and `volume.set`
 must contain only nonblank names. A null element fails validation at its original
 index. Invalid boolean flags are rejected before reading stdin.
 
-JSON routines require UTF-8. Encoding errors identify the file or stdin
-and the first malformed byte. Lines and byte columns start at 1 and include
-leading whitespace. For example, a tab counts as one byte and `月` as three.
+The CLI chooses a decoder from the input bytes, regardless of the filename.
+When the first non-whitespace byte is `{`, the JSON decoder requires UTF-8.
+Encoding errors identify the file or stdin and the first malformed byte.
+Lines and byte columns start at 1 and include leading whitespace. For
+example, a tab counts as one byte and `月` as three.
+
+Other input goes to the YAML decoder. This includes UTF-16 with a byte-order
+mark, even when the document looks like a JSON object. The decoded fields
+must contain valid UTF-8 text. If a YAML `!!binary` value decodes to malformed
+text, validation identifies the field and stops before any step runs.
 
 To see which settings come from saved defaults, compare the `steps[].resolved`
 fields in these two offline reports.
