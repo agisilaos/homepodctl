@@ -2,8 +2,6 @@ package music
 
 import (
 	"encoding/json"
-	"errors"
-	"unicode/utf8"
 
 	"github.com/agisilaos/homepodctl/internal/inputdiag"
 )
@@ -11,8 +9,8 @@ import (
 // encoding/json replaces invalid UTF-8. Never turn corrupted text into a
 // different, apparently valid playlist name or playback destination.
 func decodeMetadata(raw []byte, target any) error {
-	if !utf8.Valid(raw) {
-		return errors.New("invalid UTF-8")
+	if err := inputdiag.UTF8(raw); err != nil {
+		return err
 	}
 	if err := json.Unmarshal(raw, target); err != nil {
 		return inputdiag.JSON(raw, 0, err)

@@ -8,6 +8,8 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+
+	"github.com/agisilaos/homepodctl/internal/inputdiag"
 )
 
 const planUsage = "usage: homepodctl plan <run|play|volume|vol|native-run|out set|automation run> [args] [--json]"
@@ -191,6 +193,9 @@ func runPlanTarget(cmd string, args []string) (map[string]any, error) {
 }
 
 func decodePlanPreview(cmd string, output []byte) (map[string]any, error) {
+	if err := inputdiag.UTF8(output); err != nil {
+		return nil, fmt.Errorf("plan target did not return valid JSON: %w", err)
+	}
 	out := bytes.TrimSpace(output)
 	if len(out) == 0 {
 		return nil, errors.New("plan target returned empty output")

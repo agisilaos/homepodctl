@@ -129,3 +129,21 @@ func TestPlanTextSummaries(t *testing.T) {
 		t.Fatal(routine)
 	}
 }
+
+func TestPreviewEncoding(t *testing.T) {
+	var syntax *json.SyntaxError
+	var mismatch *json.UnmarshalTypeError
+	if _, err := decodePlanPreview("run", []byte("{")); !errors.As(err, &syntax) {
+		t.Fatal(err)
+	}
+	if _, err := decodePlanPreview("run", []byte("[]")); !errors.As(err, &mismatch) {
+		t.Fatal(err)
+	}
+	prefix := "\r\n  {\"ok\":true,\"action\":\"run\",\"dryRun\":true,\"rooms\":[\"�"
+	if got, err := decodePlanPreview("run", []byte(prefix+"\xffPRIVATE\"]}")); got != nil || err == nil || !strings.Contains(err.Error(), fmt.Sprintf("invalid UTF-8 (line 2, byte column %d)", len(prefix)-1)) || strings.Contains(err.Error(), "PRIVATE") {
+		t.Fatal(got, err)
+	}
+	if got, err := decodePlanPreview("run", []byte(prefix+"\\u03c0\"]}")); err != nil || !reflect.DeepEqual(got["rooms"], []any{"�π"}) {
+		t.Fatal(got, err)
+	}
+}

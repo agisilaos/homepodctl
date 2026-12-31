@@ -5,7 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"unicode/utf8"
+
+	"github.com/agisilaos/homepodctl/internal/inputdiag"
 )
 
 // GetPlayerDetails reads Music playback without enumerating AirPlay devices.
@@ -66,8 +67,8 @@ func decodePlayerScript(raw []byte) (NowPlaying, error) {
 	if strings.HasPrefix(strings.TrimSpace(text), "[") {
 		return decodeNowPlaying(raw)
 	}
-	if !utf8.Valid(raw) {
-		return NowPlaying{}, errors.New("invalid UTF-8 in player metadata from osascript")
+	if err := inputdiag.UTF8(raw); err != nil {
+		return NowPlaying{}, fmt.Errorf("player metadata from osascript: %w", err)
 	}
 	parts := strings.SplitN(text, "\t", 12)
 	if len(parts) > 11 {

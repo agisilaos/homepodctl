@@ -6,7 +6,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-	"unicode/utf8"
+
+	"github.com/agisilaos/homepodctl/internal/inputdiag"
 )
 
 func FindUserPlaylistNameByPersistentID(ctx context.Context, persistentID string) (string, error) {
@@ -43,8 +44,8 @@ end tell
 	if err != nil {
 		return "", err
 	}
-	if !utf8.ValidString(out) {
-		return "", errors.New("invalid UTF-8 in playlist reply")
+	if err := inputdiag.UTF8([]byte(out)); err != nil {
+		return "", fmt.Errorf("playlist reply: %w", err)
 	}
 	out = strings.TrimSpace(out)
 	if out == "" {

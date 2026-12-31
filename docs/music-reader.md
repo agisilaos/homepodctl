@@ -47,7 +47,8 @@ result. Device and playlist record numbers start at 1. These diagnostics
 identify fields without printing the affected names.
 
 A line and byte column in a metadata decoding error refer to the JSON reply.
-Both start at 1. For example, `夜` takes three UTF-8 bytes. Those positions
+Both start at 1. For invalid UTF-8 the position identifies the first
+malformed byte in the reply being decoded. For example, `夜` takes three UTF-8 bytes. Those positions
 are separate from locations in a config file or automation routine.
 Use `--verbose` for the underlying error when the CLI reports a backend failure.
 
