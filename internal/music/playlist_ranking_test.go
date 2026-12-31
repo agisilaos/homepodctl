@@ -72,71 +72,79 @@ func TestSearchRankBoundaries(t *testing.T) {
 	}
 }
 
+func referenceName(name string) string {
+	clean := strings.NewReplacer("\u200d", "", "\u2060", "", "\ufe0e", "", "\ufe0f", "").Replace(name)
+	return strings.ToLower(strings.Join(strings.Fields(clean), " "))
+}
+
 // Use stable sorting and separate match classes as an independent reference.
-func TestSearchRankingReference(t *testing.T) {
-	normalize := func(name string) string {
-		clean := strings.NewReplacer("\u200d", "", "\u2060", "", "\ufe0e", "", "\ufe0f", "").Replace(name)
-		return strings.ToLower(strings.Join(strings.Fields(clean), " "))
+func referenceRanking(rows []UserPlaylist, q string) []UserPlaylist {
+	target := referenceName(q)
+	if target == "" {
+		return nil
 	}
+	type rank struct {
+		row                   UserPlaylist
+		class, offset, length int
+	}
+	var ranked []rank
+	for _, row := range rows {
+		name := referenceName(row.Name)
+		item := rank{row: row, length: len([]rune(name))}
+		switch {
+		case name == target:
+		case strings.HasPrefix(name, target):
+			item.class = 1
+		case strings.Contains(name, target):
+			item.class = 2
+			item.offset = min(50, strings.Index(name, target))
+		default:
+			rest := name
+			for _, r := range target {
+				_, tail, found := strings.Cut(rest, string(r))
+				if !found {
+					item.class = -1
+					break
+				}
+				rest = tail
+			}
+			if item.class < 0 {
+				continue
+			}
+			item.class = 3
+		}
+		ranked = append(ranked, item)
+	}
+	slices.SortStableFunc(ranked, func(a, b rank) int {
+		if a.class != b.class {
+			return a.class - b.class
+		}
+		if a.offset != b.offset {
+			return a.offset - b.offset
+		}
+		if a.length != b.length {
+			return a.length - b.length
+		}
+		return strings.Compare(strings.ToLower(a.row.Name), strings.ToLower(b.row.Name))
+	})
+	out := make([]UserPlaylist, len(ranked))
+	for i, r := range ranked {
+		out[i] = r.row
+	}
+	return out
+}
+
+func TestSearchRankingReference(t *testing.T) {
 	rows := []UserPlaylist{}
 	for i, name := range []string{"Πρωί", "aπ", "A\tπ", "a   π", "aπ★", "aπabc", "Aπ", "π\u2060A", "★\ufe0f Mix", "A 🐈 π", "月光", "月\u200d 光", "STAR", "🎵 Aπ"} {
 		rows = append(rows, UserPlaylist{Name: name, PersistentID: fmt.Sprint(i)})
 	}
 	playlistFixture(t, rows)
 	for _, q := range []string{" aπ ", "a π", "Π", "πa", "★mix", "月光", "A", "m", "a🐈", "aπa", "z"} {
-		target := normalize(q)
-		type rank struct {
-			row                   UserPlaylist
-			class, offset, length int
-		}
-		var ranked []rank
-		for _, row := range rows {
-			name := normalize(row.Name)
-			item := rank{row: row, length: len([]rune(name))}
-			switch {
-			case name == target:
-			case strings.HasPrefix(name, target):
-				item.class = 1
-			case strings.Contains(name, target):
-				item.class = 2
-				item.offset = min(50, strings.Index(name, target))
-			default:
-				rest := name
-				for _, r := range target {
-					_, tail, found := strings.Cut(rest, string(r))
-					if !found {
-						item.class = -1
-						break
-					}
-					rest = tail
-				}
-				if item.class < 0 {
-					continue
-				}
-				item.class = 3
-			}
-			ranked = append(ranked, item)
-		}
-		slices.SortStableFunc(ranked, func(a, b rank) int {
-			if a.class != b.class {
-				return a.class - b.class
-			}
-			if a.offset != b.offset {
-				return a.offset - b.offset
-			}
-			if a.length != b.length {
-				return a.length - b.length
-			}
-			return strings.Compare(strings.ToLower(a.row.Name), strings.ToLower(b.row.Name))
-		})
+		want := referenceRanking(rows, q)
 		got, err := SearchUserPlaylists(t.Context(), q)
-		if err != nil || len(got) != len(ranked) {
-			t.Fatalf("%q: got %v (%v), want %v", q, got, err, ranked)
-		}
-		for i, r := range ranked {
-			if got[i] != r.row {
-				t.Errorf("%q result %d: got %v, want %v", q, i, got[i], r.row)
-			}
+		if err != nil || !slices.Equal(got, want) {
+			t.Fatalf("%q: got %v (%v), want %v", q, got, err, want)
 		}
 	}
 }
