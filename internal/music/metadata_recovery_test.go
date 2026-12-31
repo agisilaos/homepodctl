@@ -32,7 +32,7 @@ func readerFixture(t *testing.T, script string) func(int) {
 func TestCorruptDeviceRecovery(t *testing.T) {
 	starts := readerFixture(t, `read -r id
  case "$id" in
- D1) printf '%s `+strings.Replace(deviceReply, "Desk", `De\377sk`, 1)+`\n' "$id" ;;
+ D1) printf '%s %s\n' "$id" '`+strings.Replace(deviceReply, "Desk", "De\xffsk", 1)+`' ;;
  D2) printf '%s %s\n' "$id" '`+deviceReply+`' ;;
  *) exit 1 ;;
  esac`)
@@ -47,7 +47,7 @@ func TestCorruptPlayerRecovery(t *testing.T) {
 	starts := readerFixture(t, `while read -r id; do
  case "$id" in
  N1) printf '%s %s\n' "$id" '`+songReply+`' ;;
- N2|N3) printf '%s `+strings.Replace(stoppedReply, `"Artist":""`, `"Artist":"\377"`, 1)+`\n' "$id" ;;
+ N2|N3) printf '%s %s\n' "$id" '`+strings.Replace(stoppedReply, `"Artist":""`, `"Artist":"`+"\xff"+`"`, 1)+`' ;;
  N4) printf '%s %s\n' "$id" '`+stoppedReply+`' ;;
  *) exit 1 ;;
  esac
@@ -71,7 +71,7 @@ func TestCorruptPlayerRecovery(t *testing.T) {
 func TestCorruptPlayerRetrySucceeds(t *testing.T) {
 	starts := readerFixture(t, `read -r id
  case "$id" in
- N1) printf '%s `+strings.Replace(stoppedReply, `"Playlist":""`, `"Playlist":"bad\377"`, 1)+`\n' "$id" ;;
+ N1) printf '%s %s\n' "$id" '`+strings.Replace(stoppedReply, `"Playlist":""`, `"Playlist":"bad`+"\xff"+`"`, 1)+`' ;;
  N2) printf '%s %s\n' "$id" '`+songReply+`' ;;
  *) exit 1 ;;
  esac`)

@@ -18,6 +18,9 @@ func FuzzPlayerMetadata(f *testing.F) {
 			t.Fatal(err)
 		}
 		if details, err := decodePlayerScript([]byte(raw)); err == nil {
+			if !utf8.ValidString(raw) {
+				t.Fatal("accepted corrupt player text")
+			}
 			if _, err := json.Marshal(details); err != nil {
 				t.Fatal(err)
 			}

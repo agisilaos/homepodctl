@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"unicode/utf8"
 )
 
 // GetPlayerDetails reads Music playback without enumerating AirPlay devices.
@@ -64,6 +65,9 @@ func decodePlayerScript(raw []byte) (NowPlaying, error) {
 	text := strings.TrimRight(string(raw), "\r\n")
 	if strings.HasPrefix(strings.TrimSpace(text), "[") {
 		return decodeNowPlaying(raw)
+	}
+	if !utf8.Valid(raw) {
+		return NowPlaying{}, errors.New("invalid UTF-8 in player metadata from osascript")
 	}
 	parts := strings.SplitN(text, "\t", 12)
 	if len(parts) > 11 {

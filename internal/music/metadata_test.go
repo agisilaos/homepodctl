@@ -28,6 +28,15 @@ func TestCorruptReaderText(t *testing.T) {
 		} else if err != nil || player.Track.Album != name {
 			t.Errorf("player: %+v, %v", player, err)
 		}
+		raw := "playing\t1\ttrue\toff\tMix\tID\t" + name + "\tArtist\tAlbum\t5\tT"
+		player, err = decodePlayerScript([]byte(raw))
+		if corrupt {
+			if err == nil || !strings.Contains(err.Error(), "UTF-8") || player.Track.Name != "" {
+				t.Errorf("legacy: %+v, %v", player, err)
+			}
+		} else if err != nil || player.Track.Name != name {
+			t.Errorf("legacy: %+v, %v", player, err)
+		}
 	}
 	oldRead, oldScript := playlistExec, runAppleScriptExec
 	t.Cleanup(func() { playlistExec, runAppleScriptExec = oldRead, oldScript })

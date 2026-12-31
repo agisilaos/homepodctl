@@ -57,8 +57,8 @@ a complete JSON array. A bad row there fails the listing or search.
 A malformed script reply also fails decoding without repeating the command.
 
 Custom `osascript` runners can return tab-separated player details.
-The legacy parser accepts decimal commas. Invalid or non-finite times
-such as `NaN` and `Infinity` become zero so the receipt remains valid JSON.
+The legacy parser rejects invalid UTF-8 and accepts decimal commas.
+Invalid or non-finite times such as `NaN` and `Infinity` become zero so the receipt remains valid JSON.
 
 ## Offline verification
 
