@@ -31,14 +31,21 @@ func JSON(source []byte, skipped int, err error) error {
 
 // UTF8 reports the first malformed byte before a decoder can silently
 // substitute U+FFFD. A literal U+FFFD occupies three bytes and is valid.
-func UTF8(source []byte) error {
+func UTF8(source []byte) error { return UTF8In(source, "") }
+
+// UTF8In includes a fixed description of the source in the diagnostic.
+func UTF8In(source []byte, label string) error {
 	if utf8.Valid(source) {
 		return nil
 	}
 	for i := 0; i < len(source); {
 		r, n := utf8.DecodeRune(source[i:])
 		if r == utf8.RuneError && n == 1 {
-			return located(source[:i], errors.New("invalid UTF-8"))
+			message := "invalid UTF-8"
+			if label != "" {
+				message += " in " + label
+			}
+			return located(source[:i], errors.New(message))
 		}
 		i += n
 	}

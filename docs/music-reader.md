@@ -46,10 +46,10 @@ list. A missing field in record 2 can therefore fail a request for a single
 result. Device and playlist record numbers start at 1. These diagnostics
 identify fields without printing the affected names.
 
-A line and byte column in a metadata decoding error refer to the JSON reply.
-Both start at 1. For invalid UTF-8 the position identifies the first
-malformed byte in the reply being decoded. For example, `夜` takes three UTF-8 bytes. Those positions
-are separate from locations in a config file or automation routine.
+Metadata decoding errors use line and byte column numbers starting at 1
+in the Music reply. For example, `夜` takes three UTF-8 bytes. An invalid
+UTF-8 error points to the first malformed byte in the reply. Config files
+and automation routines have their own locations.
 Use `--verbose` for the underlying error when the CLI reports a backend failure.
 
 The helper retries malformed device, player and name lookup records once

@@ -44,8 +44,8 @@ end tell
 	if err != nil {
 		return "", err
 	}
-	if err := inputdiag.UTF8([]byte(out)); err != nil {
-		return "", fmt.Errorf("playlist reply: %w", err)
+	if err := inputdiag.UTF8In([]byte(out), "playlist reply"); err != nil {
+		return "", err
 	}
 	out = strings.TrimSpace(out)
 	if out == "" {

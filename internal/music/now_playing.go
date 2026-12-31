@@ -67,8 +67,8 @@ func decodePlayerScript(raw []byte) (NowPlaying, error) {
 	if strings.HasPrefix(strings.TrimSpace(text), "[") {
 		return decodeNowPlaying(raw)
 	}
-	if err := inputdiag.UTF8(raw); err != nil {
-		return NowPlaying{}, fmt.Errorf("player metadata from osascript: %w", err)
+	if err := inputdiag.UTF8In(raw, "player metadata from osascript"); err != nil {
+		return NowPlaying{}, err
 	}
 	parts := strings.SplitN(text, "\t", 12)
 	if len(parts) > 11 {

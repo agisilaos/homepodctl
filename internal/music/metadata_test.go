@@ -31,7 +31,8 @@ func TestCorruptReaderText(t *testing.T) {
 		raw := "playing\t1\ttrue\toff\tMix\tID\t" + name + "\tArtist\tAlbum\t5\tT"
 		player, err = decodePlayerScript([]byte(raw))
 		if corrupt {
-			if err == nil || !strings.Contains(err.Error(), "UTF-8") || player.Track.Name != "" {
+			want := fmt.Sprintf("invalid UTF-8 in player metadata from osascript (line 1, byte column %d)", strings.IndexByte(raw, 0xff)+1)
+			if err == nil || err.Error() != want || player.Track.Name != "" {
 				t.Errorf("legacy: %+v, %v", player, err)
 			}
 		} else if err != nil || player.Track.Name != name {
@@ -50,7 +51,7 @@ func TestCorruptReaderText(t *testing.T) {
 		t.Errorf("search: %+v, %v", rows, err)
 	}
 	runAppleScriptExec = func(context.Context, string) ([]byte, error) { return []byte("Mix\xff"), nil }
-	if name, err := FindUserPlaylistNameByPersistentID(t.Context(), "short"); name != "" || err == nil || !strings.Contains(err.Error(), "UTF-8") {
+	if name, err := FindUserPlaylistNameByPersistentID(t.Context(), "short"); name != "" || err == nil || err.Error() != "invalid UTF-8 in playlist reply (line 1, byte column 4)" {
 		t.Errorf("lookup: %q, %v", name, err)
 	}
 }
