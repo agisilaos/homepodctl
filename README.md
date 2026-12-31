@@ -716,8 +716,9 @@ For a wrapped preview, check the inner `plan` against `automation-result` for
 describe output. Use `automation validate` to check a routine file.
 
 For input files, [optional editor schemas](docs/schemas/README.md) catch
-typos in `config.json` and JSON or YAML routines while you edit. They are
-standalone files and do not change CLI validation.
+typos in `config.json` and JSON or YAML routines while you edit. For a wait
+step, use a duration such as `20s` without spaces or trailing line breaks.
+The CLI validates the total duration separately.
 
 ## Command cheat sheet
 

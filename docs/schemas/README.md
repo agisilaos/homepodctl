@@ -22,8 +22,9 @@ a stop step, so use validation to inspect it without changing playback.
 - The schemas favor canonical spelling. Quote version `"1"` in YAML. Write a
   volume Shortcut key as `"50"`. A padded `"050"` can pass CLI validation but
   will not match a lookup for volume 50.
-- The automation schema checks the shape of a duration. The CLI parses it
-  and checks that the total is between `1s` and `10m`, inclusive. Use integer
+- Write durations without spaces or trailing newlines. The automation schema
+  checks the spelling. The CLI checks that the total is between `1s` and
+  `10m`, inclusive. Use integer
   literals for volume in JSON. A schema validator may treat `25.0` as an
   integer while the CLI’s JSON decoder rejects it.
 - Run the CLI checks after editing. Neither editor validation nor offline

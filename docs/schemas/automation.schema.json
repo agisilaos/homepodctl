@@ -33,8 +33,8 @@
       "properties": {
         "backend": { "enum": ["airplay", "native"] },
         "rooms": { "$ref": "#/$defs/rooms", "description": "Set play destinations here, outside the play step." },
-        "volume": { "$ref": "#/$defs/volume" },
-        "shuffle": { "type": "boolean" }
+        "volume": { "$ref": "#/$defs/volume", "description": "Applies to AirPlay play steps with resolved default rooms. Each volume.set needs its own value." },
+        "shuffle": { "type": "boolean", "description": "Sets shuffle on AirPlay play steps. Native playback ignores this setting." }
       }
     },
     "out.set": {
@@ -43,7 +43,7 @@
       "required": ["type", "rooms"],
       "properties": {
         "type": { "const": "out.set" },
-        "rooms": { "$ref": "#/$defs/rooms", "minItems": 1 }
+        "rooms": { "$ref": "#/$defs/rooms", "minItems": 1, "description": "Supply at least one room here even with defaults. This step requires AirPlay at execution." }
       }
     },
     "play": {
@@ -64,7 +64,7 @@
       "properties": {
         "type": { "const": "volume.set" },
         "value": { "$ref": "#/$defs/volume" },
-        "rooms": { "$ref": "#/$defs/rooms" }
+        "rooms": { "$ref": "#/$defs/rooms", "description": "An empty list uses default rooms. Without defaults, AirPlay uses current outputs at execution and native volume requires a room." }
       }
     },
     "wait": {
@@ -73,10 +73,11 @@
       "required": ["type", "state", "timeout"],
       "properties": {
         "type": { "const": "wait" },
-        "state": { "enum": ["playing", "paused", "stopped"] },
+        "state": { "enum": ["playing", "paused", "stopped"], "description": "Waits for the Music app player state even with the native backend." },
         "timeout": {
           "type": "string",
           "description": "Go duration such as 20s, 1.5s or 1m30s. The CLI checks the inclusive 1s to 10m range.",
+          "not": { "pattern": "\\s" },
           "pattern": "^(([0-9]+(\\.[0-9]*)?|\\.[0-9]+)(ns|us|µs|μs|ms|s|m|h))+$"
         }
       }
@@ -87,7 +88,7 @@
       "required": ["type", "action"],
       "properties": {
         "type": { "const": "transport" },
-        "action": { "const": "stop" }
+        "action": { "const": "stop", "description": "Stops Music even when the routine uses native Shortcuts." }
       }
     }
   },
