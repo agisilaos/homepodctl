@@ -43,21 +43,34 @@ runs. With `--json`, these commands can produce useful reports even when they fa
 
 See the [exit codes](../README.md#exit-codes) and [output schemas](../README.md#json-schemas).
 
+## Read a JSON preview
+
+For `homepodctl plan play Focus --json`, validate the object on stdout against
+`plan-response`. Its `command` is `play`. Validate the nested `plan` object against
+`action-result` and check `dryRun` before using its fields. A preview with
+`ok: true` says the request was resolved. It cannot confirm playback.
+
+For `plan automation run`, the inner object follows `automation-result` and
+its `mode` is `dry-run`. A malformed input file can prevent the wrapper from
+being produced. On failure, validate any JSON on stderr separately against
+`error-response` and compare `error.exitCode` with the process status.
+
 ## Verify output schemas offline
 
 On macOS, run this optional check from the checkout with Go and a Python
 environment containing `jsonschema` 4.25.
 
 ```sh
-python3 scripts/check-output-schemas.py
+python3 -B scripts/check-output-schemas.py
 ```
 
 The check builds a temporary CLI, fetches its schemas with `schema --json`
 and tests command responses against draft 2020-12. It uses a temporary
 home and puts only that directory on the CLI’s PATH. Before each command it
 checks that both `osascript` and `shortcuts` resolve to fixture scripts.
-It exercises success and failure responses, including nested plans, skipped
-steps and separate stderr envelopes. It cannot verify live Music permissions,
-Shortcut behavior or audible playback.
+It checks each plan target and its nested result, compares direct and wrapped
+automation previews, and rejects unexpected backend calls in the preview
+fixtures. It also checks skipped steps and separate stderr envelopes. It cannot
+verify live Music permissions, Shortcut behavior or audible playback.
 
 For files you write, see the [input schema checks](schemas/README.md#check-the-schemas-during-development).
