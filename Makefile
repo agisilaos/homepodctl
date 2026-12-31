@@ -1,4 +1,4 @@
-.PHONY: build test bench-offline vet fmt fmt-check check-help update-help docs-check verify verify-core release-fixtures changelog-context release-check release-check-ci release release-dry-run
+.PHONY: build test bench-offline vet fmt fmt-check check-help update-help check-schemas docs-check verify verify-core release-fixtures changelog-context release-check release-check-ci release release-dry-run
 
 build:
 	go build -o homepodctl ./cmd/homepodctl
@@ -24,6 +24,10 @@ check-help:
 
 update-help:
 	./scripts/update-help.sh
+
+check-schemas:
+	python3 -B scripts/check-input-schemas.py
+	python3 -B scripts/check-output-schemas.py
 
 docs-check:
 	./scripts/docs-check.sh

@@ -28,6 +28,7 @@
 ## Development
 
 - [Task sessions and landing](agents/landing.md)
+- [Check input and output schemas offline](schemas/README.md#check-the-schemas-during-development)
 - [Offline benchmarks and output comparison](performance.md)
 - [Music reader protocol and offline tests](music-reader.md)
 

@@ -46,8 +46,18 @@ editor expects `1s`. Conversely, `10m1ns` has valid duration syntax but exceeds
 the CLI limit. A valid input file can still fail during execution if a native
 playlist name has no matching Shortcut.
 
-For a full schema check on macOS, use a Python environment with
-`jsonschema` 4.25 and PyYAML 6. Run from the repository root.
+To check both input files and [CLI output](../output.md#verify-output-schemas-offline)
+on macOS, use a Python environment with `jsonschema` 4.25 and PyYAML 6.
+Run from the repository root.
+
+```sh
+make check-schemas
+```
+
+The first summary covers editor validation, saved configs and generated
+presets. The second covers CLI output and counts nested results and error
+envelopes separately. A failure stops the target. For input checks alone, run
+the following command.
 
 ```sh
 python3 -B scripts/check-input-schemas.py
