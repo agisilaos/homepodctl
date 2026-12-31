@@ -158,7 +158,7 @@ echo stopped
 					backendLog := filepath.Join(t.TempDir(), "backend.log")
 					child := *cli
 					child.env = append([]string(nil), cli.env...)
-					child.env = append(child.env, "PATH="+backendDir+string(os.PathListSeparator)+os.Getenv("PATH"), "HOMEPODCTL_TEST_BACKEND_LOG="+backendLog)
+					child.env = append(child.env, "PATH="+backendDir, "HOMEPODCTL_TEST_BACKEND_LOG="+backendLog)
 					fail := "0"
 					if tc.backendFail {
 						fail = "1"
