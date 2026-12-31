@@ -107,7 +107,7 @@ func setupCLIHarness(t *testing.T, backendFails bool) *cliHarness {
 	if err := os.WriteFile(filepath.Join(dir, "osascript"), []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	cli.env = append(cli.env, "PATH="+dir, "XDG_CONFIG_HOME="+filepath.Join(cli.home, "config"))
+	cli.env = append(cli.env, "PATH="+dir)
 	return cli
 }
 

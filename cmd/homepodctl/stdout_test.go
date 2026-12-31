@@ -7,7 +7,6 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -29,8 +28,6 @@ func TestCheckedOutputRejectsShortWrites(t *testing.T) {
 
 func TestCLIStdoutFailures(t *testing.T) {
 	cli := newCLIHarness(t)
-	// Keep both HOME and XDG config isolated; no native commands are invoked.
-	cli.env = append(cli.env, "XDG_CONFIG_HOME="+filepath.Join(cli.home, "config"))
 	if res := cli.run(t, "config-init"); res.ExitCode != 0 {
 		t.Fatal(res)
 	}
@@ -41,8 +38,8 @@ func TestCLIStdoutFailures(t *testing.T) {
 	defer ro.Close()
 	run := func(args []string, want int) {
 		t.Helper()
-		cmd := exec.Command(cli.bin, args...)
-		cmd.Env = cli.env
+		cmd, _, cancel := cli.command(t, args...)
+		defer cancel()
 		cmd.Stdout = ro
 		var stderr bytes.Buffer
 		cmd.Stderr = &stderr
