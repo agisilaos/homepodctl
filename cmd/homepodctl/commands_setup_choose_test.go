@@ -208,6 +208,19 @@ func TestChooseSetupReturnsInputError(t *testing.T) {
 	}
 }
 
+func referencePlaylistOrder(ordered []music.UserPlaylist) func(int, int) bool {
+	return func(i, j int) bool {
+		a, b := ordered[i], ordered[j]
+		if x, y := strings.ToLower(a.Name), strings.ToLower(b.Name); x != y {
+			return x < y
+		}
+		if a.Name != b.Name {
+			return a.Name < b.Name
+		}
+		return a.PersistentID < b.PersistentID
+	}
+}
+
 func TestSetupPickerMatchesOriginalOrder(t *testing.T) {
 	// Sort the complete usable library first, as the original picker did.
 	// Equal keys can have different metadata. sort.Slice isn't stable.
@@ -223,16 +236,7 @@ func TestSetupPickerMatchesOriginalOrder(t *testing.T) {
 	}
 	before := slices.Clone(rows)
 	ordered := slices.DeleteFunc(slices.Clone(rows), func(p music.UserPlaylist) bool { return !usableSetupPlaylist(p) })
-	sort.Slice(ordered, func(i, j int) bool {
-		a, b := ordered[i], ordered[j]
-		if x, y := strings.ToLower(a.Name), strings.ToLower(b.Name); x != y {
-			return x < y
-		}
-		if a.Name != b.Name {
-			return a.Name < b.Name
-		}
-		return a.PersistentID < b.PersistentID
-	})
+	sort.Slice(ordered, referencePlaylistOrder(ordered))
 	for _, query := range []string{"mIX", "K", "夜", "�", "Mix 0", "İX"} {
 		var want []music.UserPlaylist
 		for _, p := range ordered {
