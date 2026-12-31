@@ -14,9 +14,11 @@ import (
 )
 
 type inputSchema struct {
-	Properties map[string]json.RawMessage
-	Defs       map[string]inputSchema `json:"$defs"`
-	Examples   []json.RawMessage
+	Required             []string
+	AdditionalProperties json.RawMessage
+	Properties           map[string]json.RawMessage
+	Defs                 map[string]inputSchema `json:"$defs"`
+	Examples             []json.RawMessage
 }
 
 func readAuthoringJSON(t *testing.T, path string, target any) {
@@ -109,12 +111,13 @@ func TestAuthoringSchemas(t *testing.T) {
 // The union of fields alone cannot detect a property moved to the wrong step.
 func checkStepSchemas(t *testing.T, schema inputSchema) {
 	t.Helper()
-	fields := map[string][]string{
-		"out.set":    {"rooms", "type"},
-		"play":       {"playlistId", "query", "type"},
-		"volume.set": {"rooms", "type", "value"},
-		"wait":       {"state", "timeout", "type"},
-		"transport":  {"action", "type"},
+	// Each entry lists the allowed fields, then the unconditionally required fields.
+	stepsByName := map[string]struct{ allowed, required string }{
+		"out.set":    {"rooms type", "rooms type"},
+		"play":       {"playlistId query type", "type"},
+		"volume.set": {"rooms type value", "type value"},
+		"wait":       {"state timeout type", "state timeout type"},
+		"transport":  {"action type", "action type"},
 	}
 	var steps struct {
 		Items struct {
@@ -130,17 +133,26 @@ func checkStepSchemas(t *testing.T, schema inputSchema) {
 	for _, option := range steps.Items.OneOf {
 		refs = append(refs, option.Ref)
 	}
-	for _, name := range sortedKeys(fields) {
+	for _, name := range sortedKeys(stepsByName) {
 		wantRefs = append(wantRefs, "#/$defs/"+name)
 	}
 	slices.Sort(refs)
 	if !slices.Equal(refs, wantRefs) {
 		t.Errorf("step references %q, want %q", refs, wantRefs)
 	}
-	for name, want := range fields {
-		props := schema.Defs[name].Properties
-		if got := sortedKeys(props); !slices.Equal(got, want) {
-			t.Errorf("%s properties %q, want %q", name, got, want)
+	for name, rule := range stepsByName {
+		def := schema.Defs[name]
+		props := def.Properties
+		if got := sortedKeys(props); !slices.Equal(got, strings.Fields(rule.allowed)) {
+			t.Errorf("%s properties %q, want %s", name, got, rule.allowed)
+		}
+		required := slices.Clone(def.Required)
+		slices.Sort(required)
+		if !slices.Equal(required, strings.Fields(rule.required)) {
+			t.Errorf("%s required fields %q, want %s", name, required, rule.required)
+		}
+		if string(def.AdditionalProperties) != "false" {
+			t.Errorf("%s must reject unknown fields", name)
 		}
 		var discriminator struct{ Const string }
 		if err := json.Unmarshal(props["type"], &discriminator); err != nil || discriminator.Const != name {

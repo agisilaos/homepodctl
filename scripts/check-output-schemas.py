@@ -148,7 +148,7 @@ def check_outputs(home):
         )
         require(result.returncode == code, f"{args}: exit {result.returncode}, expected {code}: {result.stderr}")
         require(not (home / "unexpected").exists(), f"Unexpected Music command in {args}")
-        if args[0] == "plan" or "--dry-run" in args or args[:2] in (
+        if args[0] in ("plan", "schema", "config", "aliases") or "--dry-run" in args or args[:2] in (
             ("automation", "plan"), ("automation", "validate"), ("automation", "init")
         ):
             require(backend_log_sizes() == before, f"Unexpected backend call during {args}")
