@@ -61,7 +61,7 @@ func TestHelpDocumentationSnapshots(t *testing.T) {
 }
 
 func TestGoldenCompletionBash(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	completionHome(t)
 	got, err := completionScript("bash")
 	if err != nil {
 		t.Fatalf("completionScript(bash): %v", err)
@@ -70,7 +70,7 @@ func TestGoldenCompletionBash(t *testing.T) {
 }
 
 func TestGoldenCompletionZsh(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	completionHome(t)
 	got, err := completionScript("zsh")
 	if err != nil {
 		t.Fatalf("completionScript(zsh): %v", err)
@@ -79,7 +79,7 @@ func TestGoldenCompletionZsh(t *testing.T) {
 }
 
 func TestGoldenCompletionFish(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	completionHome(t)
 	got, err := completionScript("fish")
 	if err != nil {
 		t.Fatalf("completionScript(fish): %v", err)

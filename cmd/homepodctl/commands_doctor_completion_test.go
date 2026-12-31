@@ -262,11 +262,17 @@ func requireFish(t *testing.T) string {
 	return path
 }
 
-func writeCompletionConfig(t *testing.T, contents []byte) {
+func completionHome(t *testing.T) string {
 	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	return home
+}
+
+func writeCompletionConfig(t *testing.T, contents []byte) {
+	t.Helper()
+	completionHome(t)
 	path, err := native.ConfigPath()
 	if err != nil {
 		t.Fatalf("ConfigPath: %v", err)

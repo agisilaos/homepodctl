@@ -9,8 +9,7 @@ import (
 )
 
 func TestLoadConfigOptional_MissingConfig(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
+	isolatedConfigPath(t)
 
 	cfg, err := LoadConfigOptional()
 	if err != nil {
@@ -31,13 +30,7 @@ func TestLoadConfigOptional_MissingConfig(t *testing.T) {
 }
 
 func TestLoadConfigOptional_ParseError(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-
-	path, err := ConfigPath()
-	if err != nil {
-		t.Fatalf("ConfigPath: %v", err)
-	}
+	path := isolatedConfigPath(t)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatalf("MkdirAll: %v", err)
 	}
@@ -45,7 +38,7 @@ func TestLoadConfigOptional_ParseError(t *testing.T) {
 		t.Fatalf("WriteFile: %v", err)
 	}
 
-	_, err = LoadConfigOptional()
+	_, err := LoadConfigOptional()
 	if err == nil {
 		t.Fatalf("expected parse error")
 	}
@@ -59,13 +52,7 @@ func TestLoadConfigOptional_ParseError(t *testing.T) {
 }
 
 func TestLoadConfigOptional_ValidConfig(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-
-	path, err := ConfigPath()
-	if err != nil {
-		t.Fatalf("ConfigPath: %v", err)
-	}
+	path := isolatedConfigPath(t)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatalf("MkdirAll: %v", err)
 	}

@@ -161,6 +161,7 @@ steps:
 }
 
 func TestCmdCompletionDispatch_Direct(t *testing.T) {
+	home := completionHome(t)
 	out, recovered := captureStdoutAndRecover(t, func() {
 		cmdCompletion([]string{"bash"})
 	})
@@ -171,8 +172,6 @@ func TestCmdCompletionDispatch_Direct(t *testing.T) {
 		t.Fatalf("completion output=%q", out)
 	}
 
-	home := t.TempDir()
-	t.Setenv("HOME", home)
 	targetDir := filepath.Join(home, "completions")
 	out, recovered = captureStdoutAndRecover(t, func() {
 		cmdCompletion([]string{"install", "bash", "--path", targetDir})

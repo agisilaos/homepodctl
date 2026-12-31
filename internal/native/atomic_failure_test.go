@@ -4,6 +4,7 @@ package native
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -12,11 +13,15 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 )
 
 func TestFailedSavePreservesPreviousFile(t *testing.T) {
-	path := os.Getenv("AUDIT_STATE_PATH")
-	if path != "" {
+	const marker = "HOMEPODCTL_TEST_LIMITED_SAVE"
+	if expected := os.Getenv(marker); expected != "" {
+		if path, err := ConfigPath(); err != nil || path != expected {
+			t.Fatalf("wrong save destination: %q (%v)", path, err)
+		}
 		var original syscall.Rlimit
 		if err := syscall.Getrlimit(syscall.RLIMIT_FSIZE, &original); err != nil {
 			t.Fatal(err)
@@ -39,11 +44,7 @@ func TestFailedSavePreservesPreviousFile(t *testing.T) {
 		fmt.Println("injected save error:", err)
 		return
 	}
-	t.Setenv("HOME", t.TempDir())
-	path, err := ConfigPath()
-	if err != nil {
-		t.Fatal(err)
-	}
+	path := isolatedConfigPath(t)
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -51,8 +52,10 @@ func TestFailedSavePreservesPreviousFile(t *testing.T) {
 	if err := os.WriteFile(path, before, 0600); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(os.Args[0], "-test.run=^TestFailedSavePreservesPreviousFile$", "-test.v")
-	cmd.Env = append(os.Environ(), "AUDIT_STATE_PATH="+path)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestFailedSavePreservesPreviousFile$", "-test.v")
+	cmd.Env = append(os.Environ(), marker+"="+path)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("child failed: %v %s", err, out)

@@ -315,7 +315,7 @@ func TestExitCodePanicsCliExit(t *testing.T) {
 }
 
 func TestCompletionScript(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	completionHome(t)
 
 	for _, shell := range []string{"bash", "zsh", "fish"} {
 		s, err := completionScript(shell)
@@ -403,8 +403,7 @@ func TestCompletionInstallPath(t *testing.T) {
 }
 
 func TestInstallCompletionWritesFile(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
+	home := completionHome(t)
 
 	targetDir := filepath.Join(home, "completions")
 	if err := os.MkdirAll(targetDir, 0o755); err != nil {

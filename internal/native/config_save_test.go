@@ -18,6 +18,10 @@ func isolatedConfigPath(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	rel, err := filepath.Rel(home, path)
+	if err != nil || !filepath.IsLocal(rel) {
+		t.Fatalf("config resolved outside temporary home: %q", path)
+	}
 	return path
 }
 
