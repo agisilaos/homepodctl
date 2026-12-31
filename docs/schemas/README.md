@@ -38,18 +38,23 @@ homepodctl automation validate -f morning.yaml --json
 ## Check the schemas during development
 
 `go test ./cmd/homepodctl` compares the field lists with the Go types and
-checks the examples and [compatibility cases](../../cmd/homepodctl/testdata/authoring.json)
+checks individual step properties, type markers and references. It runs
+the examples and [compatibility cases](../../cmd/homepodctl/testdata/authoring.json)
 through the CLI validators. Each case records the expected editor and runtime
-verdicts independently.
+verdicts independently. For example, `+1s` parses as a Go duration but the
+editor expects `1s`. Conversely, `10m1ns` has valid duration syntax but exceeds
+the CLI limit. A valid input file can still fail during execution if a native
+playlist name has no matching Shortcut.
 
 For a full schema check on macOS, use a Python environment with
 `jsonschema` 4.25 and PyYAML 6. Run from the repository root.
 
 ```sh
-python3 scripts/check-input-schemas.py
+python3 -B scripts/check-input-schemas.py
 ```
 
-This optional check validates both schemas, the examples, every bundled YAML
-preset and the compatibility cases. It builds the local CLI and checks
-starter and edited configs in a temporary home. The regular Go build and
-test suite do not need the Python schema packages.
+This optional check validates both schemas, their examples and the editor
+verdicts. It compares generated presets with the bundled YAML and exercises
+config edits in a temporary home. Each edit reloads the file and checks the
+value through the CLI. A rejected edit must preserve the previous file
+byte for byte. The regular Go build and tests need no Python schema packages.
