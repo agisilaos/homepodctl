@@ -28,6 +28,20 @@ with the command Go prints, or replace `HASH` in this example with the filename.
 go test ./internal/music -run '^FuzzPlaylistRanking$/^HASH$'
 ```
 
+The runner checks each package's target names before generating inputs.
+If a target is missing, compare the corresponding line in
+`scripts/fuzz-offline.sh` with `go test -list '^Fuzz' ./internal/inputdiag`
+using the reported package. To run just the encoding property, use
+`go test ./internal/inputdiag -run '^$' -fuzz '^FuzzEncodingPosition$' -fuzztime=5s -parallel=2`.
+
+For an offline check of config persistence, invalid routine text and preview
+consistency, run the focused workflows from the repository root.
+
+```sh
+go test ./internal/native -run '^TestConfig(Text|LoadRejectsCorruptKey)$'
+go test ./cmd/homepodctl -run '^Test(CorruptConfigCommands|InvalidConfigArgument|SavedAliasPlan|SavedNativeMappings|RoutineEncoding|RoutineNameEncoding|RoutinePreviewSources)$'
+```
+
 ## Pull requests
 
 - Keep changes focused and incremental.
