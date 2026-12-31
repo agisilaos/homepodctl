@@ -67,21 +67,30 @@ func TestSetupPlaylistSuggestionsMatchStableSort(t *testing.T) {
 	}
 }
 
-func BenchmarkSetupPlaylistSuggestions(b *testing.B) {
+func setupPlaylistFixture(size int) []music.UserPlaylist {
 	// Match BenchmarkPlaylistLibrary's names and descending numeric suffixes.
 	names := []string{"Chill Mix", "Morning Chill", "Jazz", "Winddown", "Café 🎵", "Chill\tFocus", "Chill 夜", "Classical"}
-	for _, size := range []int{12, 1000, 10000} {
-		rows := make([]music.UserPlaylist, size)
-		for i := range rows {
-			rows[i] = music.UserPlaylist{
-				PersistentID: fmt.Sprintf("%016X", i),
-				Name:         fmt.Sprintf("%s %05d", names[i%len(names)], size-i),
-				Smart:        i%3 == 0,
-			}
+	rows := make([]music.UserPlaylist, size)
+	for i := range rows {
+		rows[i] = music.UserPlaylist{
+			PersistentID: fmt.Sprintf("%016X", i),
+			Name:         fmt.Sprintf("%s %05d", names[i%len(names)], size-i),
+			Smart:        i%3 == 0,
 		}
+	}
+	return rows
+}
+
+func shuffleSetupPlaylists(rows []music.UserPlaylist) {
+	rand.New(rand.NewPCG(1234, 5678)).Shuffle(len(rows), func(i, j int) { rows[i], rows[j] = rows[j], rows[i] })
+}
+
+func BenchmarkSetupPlaylistSuggestions(b *testing.B) {
+	for _, size := range []int{12, 1000, 10000} {
+		rows := setupPlaylistFixture(size)
 		for _, order := range []string{"original", "shuffled"} {
 			if order == "shuffled" {
-				rand.New(rand.NewPCG(1234, 5678)).Shuffle(size, func(i, j int) { rows[i], rows[j] = rows[j], rows[i] })
+				shuffleSetupPlaylists(rows)
 			}
 			want := sortedSuggestions(rows)
 			b.Run(fmt.Sprintf("%d/%s", size, order), func(b *testing.B) {

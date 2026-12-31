@@ -1,11 +1,14 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"reflect"
 	"slices"
+	"sort"
 	"strings"
 	"testing"
 
@@ -202,5 +205,97 @@ func TestChooseSetupReturnsInputError(t *testing.T) {
 		[]music.AirPlayDevice{{Name: "Bedroom", Available: true}}, nil, false, false)
 	if !errors.Is(err, want) {
 		t.Fatalf("err=%v, want wrapped %v", err, want)
+	}
+}
+
+func TestSetupPickerMatchesOriginalOrder(t *testing.T) {
+	// Sort the complete usable library first, as the original picker did.
+	// Equal keys can have different metadata. sort.Slice isn't stable.
+	rows := []music.UserPlaylist{
+		{Name: " ", PersistentID: "blank"}, {Name: "Mix", PersistentID: "\t"},
+		{Name: "mIX", PersistentID: "2"}, {Name: "Mix", PersistentID: "b"},
+		{Name: "MIX", PersistentID: "1"}, {Name: "K Mix", PersistentID: "k"},
+		{Name: "MİX", PersistentID: "turkish"}, {Name: "MiX 夜", PersistentID: "night"},
+		{Name: "MIX\xff", PersistentID: "invalid"}, {Name: "MIX�", PersistentID: "replacement"},
+	}
+	for i := 0; i < 36; i++ {
+		rows = append(rows, music.UserPlaylist{Name: fmt.Sprintf("Mix %d", i%5), PersistentID: "same", Smart: i%2 == 0, Genius: i%3 == 0})
+	}
+	before := slices.Clone(rows)
+	ordered := slices.DeleteFunc(slices.Clone(rows), func(p music.UserPlaylist) bool { return !usableSetupPlaylist(p) })
+	sort.Slice(ordered, func(i, j int) bool {
+		a, b := ordered[i], ordered[j]
+		if x, y := strings.ToLower(a.Name), strings.ToLower(b.Name); x != y {
+			return x < y
+		}
+		if a.Name != b.Name {
+			return a.Name < b.Name
+		}
+		return a.PersistentID < b.PersistentID
+	})
+	for _, query := range []string{"mIX", "K", "夜", "�", "Mix 0", "İX"} {
+		var want []music.UserPlaylist
+		for _, p := range ordered {
+			if strings.Contains(strings.ToLower(p.Name), strings.ToLower(query)) {
+				want = append(want, p)
+			}
+		}
+		for i, expected := range want[:min(20, len(want))] {
+			reader := bufio.NewReader(strings.NewReader(fmt.Sprintf("%s\n%d\n", query, i+1)))
+			got, err := chooseSetupPlaylist(reader, io.Discard, rows)
+			if err != nil || got == nil || *got != expected {
+				t.Fatalf("%q choice %d: got %+v, %v, want %+v", query, i+1, got, err, expected)
+			}
+			got.Name = "changed"
+		}
+	}
+	if !slices.Equal(rows, before) {
+		t.Fatal("picker changed discovery input")
+	}
+}
+
+func FuzzSetupPlaylistQuery(f *testing.F) {
+	for _, tc := range [][2]string{
+		{"Morning Chill", "chill"}, {"aaaaab", "aaab"}, {"Jazz", "zzz"},
+		{"aKxyz", "kxyz"}, {"zzİ", "i"}, {"Café 🎵", "FÉ"}, {"\xffabc", "�a"},
+		{"Σ", "ς"}, {"世界\t夜", "界\t夜"}, {"Aİİ", "aii"},
+		{strings.Repeat("X", 256), strings.Repeat("x", 256)},
+	} {
+		f.Add(tc[0], tc[1])
+	}
+	f.Fuzz(func(t *testing.T, name, query string) {
+		q := newPlaylistQuery(query)
+		want := strings.Contains(strings.ToLower(name), strings.ToLower(query))
+		if q.contains(name) != want {
+			t.Fatalf("name=%q query=%q want %t", name, query, want)
+		}
+	})
+}
+
+func BenchmarkChooseSetupPlaylist(b *testing.B) {
+	for _, size := range []int{12, 1000, 10000} {
+		rows := setupPlaylistFixture(size)
+		for _, order := range []string{"original", "shuffled"} {
+			if order == "shuffled" {
+				shuffleSetupPlaylists(rows)
+			}
+			for _, tc := range []struct{ name, input string }{
+				{"Choose", "chill\n1\n"}, {"Skip", "\n"}, {"Retry", "missing\nchill\n1\n"}, {"Unicode", "CAFÉ\n1\n"},
+			} {
+				b.Run(fmt.Sprintf("%d/%s/%s", size, order, tc.name), func(b *testing.B) {
+					b.ReportAllocs()
+					input := strings.NewReader(tc.input)
+					reader := bufio.NewReader(input)
+					for b.Loop() {
+						input.Reset(tc.input)
+						reader.Reset(input)
+						got, err := chooseSetupPlaylist(reader, io.Discard, rows)
+						if err != nil || (got == nil) != (tc.name == "Skip") {
+							b.Fatal(got, err)
+						}
+					}
+				})
+			}
+		}
 	}
 }

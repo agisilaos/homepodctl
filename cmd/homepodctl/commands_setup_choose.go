@@ -125,23 +125,7 @@ func chooseSetupRooms(reader *bufio.Reader, out io.Writer, defaults []string, de
 }
 
 func chooseSetupPlaylist(reader *bufio.Reader, out io.Writer, playlists []music.UserPlaylist) (*music.UserPlaylist, error) {
-	ordered := make([]music.UserPlaylist, 0, len(playlists))
-	for _, playlist := range playlists {
-		if usableSetupPlaylist(playlist) {
-			ordered = append(ordered, playlist)
-		}
-	}
-	sort.Slice(ordered, func(i, j int) bool {
-		a, b := ordered[i], ordered[j]
-		if strings.ToLower(a.Name) != strings.ToLower(b.Name) {
-			return strings.ToLower(a.Name) < strings.ToLower(b.Name)
-		}
-		if a.Name != b.Name {
-			return a.Name < b.Name
-		}
-		return a.PersistentID < b.PersistentID
-	})
-	if len(ordered) == 0 {
+	if !slices.ContainsFunc(playlists, usableSetupPlaylist) {
 		fmt.Fprintln(out, "No library playlists with persistent IDs were found. Keeping the saved playlist preference.")
 		return nil, nil
 	}
@@ -155,19 +139,13 @@ func chooseSetupPlaylist(reader *bufio.Reader, out io.Writer, playlists []music.
 		if query == "" {
 			return nil, nil
 		}
-		var matches []music.UserPlaylist
-		for _, playlist := range ordered {
-			if strings.Contains(strings.ToLower(playlist.Name), strings.ToLower(query)) {
-				matches = append(matches, playlist)
-			}
-		}
+		matches, total := setupPlaylistMatches(playlists, query)
 		if len(matches) == 0 {
 			fmt.Fprintf(out, "No library playlists match %q. Try another search or press Enter to skip.\n", query)
 			continue
 		}
-		if len(matches) > 20 {
-			fmt.Fprintf(out, "Showing the first 20 of %d matches; search again to narrow the list.\n", len(matches))
-			matches = matches[:20]
+		if total > setupPlaylistLimit {
+			fmt.Fprintf(out, "Showing the first %d of %d matches; search again to narrow the list.\n", setupPlaylistLimit, total)
 		}
 		for i, playlist := range matches {
 			fmt.Fprintf(out, "  %d) %q (ID %q)\n", i+1, playlist.Name, playlist.PersistentID)
@@ -189,7 +167,7 @@ func chooseSetupPlaylist(reader *bufio.Reader, out io.Writer, playlists []music.
 				fmt.Fprintf(out, "Invalid playlist selection. Use one number from 1 to %d, s to skip, or Enter to search again.\n", len(matches))
 				continue
 			}
-			playlist := matches[n-1]
+			playlist := *matches[n-1]
 			return &playlist, nil
 		}
 	}
